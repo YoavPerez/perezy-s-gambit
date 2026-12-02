@@ -104,7 +104,7 @@ export default function ReviewScreen() {
   }
 
   function onFinish(mistakes: number) {
-    if (!extra) reviewLine(lesson.id, mistakes);
+    if (!extra) reviewLine(lesson.id, mistakes, retry);
     addXp(XP.reviewLine);
     if (!retry) setTotal((t) => ({ lines: t.lines + 1, clean: t.clean + (mistakes === 0 ? 1 : 0) }));
     setSeen((s) => new Set(s).add(lesson.id));

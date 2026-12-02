@@ -94,3 +94,29 @@ describe('play on', () => {
     expect(backLabel('/lesson/lon-b1?mode=practice')).toBe('↩ Back to the lesson');
   });
 });
+
+describe('Daily Review retry of a missed line', () => {
+  const DAY = 86_400_000;
+  const start = () => useProgress.setState({ cards: { 'ita-b1': { ease: 2.5, interval: 8, reps: 3, due: Date.now() } } });
+  const daysOut = () => Math.round((useProgress.getState().cards['ita-b1'].due - Date.now()) / DAY);
+
+  it('a line fixed on the in-session retry comes back tomorrow, not further out than a clean line', () => {
+    start();
+    useProgress.getState().reviewLine('ita-b1', 0);
+    const clean = daysOut();
+    start();
+    useProgress.getState().reviewLine('ita-b1', 1);
+    useProgress.getState().reviewLine('ita-b1', 0, true);
+    expect(daysOut()).toBe(1);
+    expect(daysOut()).toBeLessThan(clean);
+    expect(useProgress.getState().cards['ita-b1'].reps).toBe(4); // only the first try counted as a review
+  });
+
+  it('a retry that still has mistakes keeps the first try\'s schedule', () => {
+    start();
+    useProgress.getState().reviewLine('ita-b1', 3);
+    const after = useProgress.getState().cards['ita-b1'];
+    useProgress.getState().reviewLine('ita-b1', 2, true);
+    expect(useProgress.getState().cards['ita-b1']).toEqual(after);
+  });
+});

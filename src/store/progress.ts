@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Tier } from '../data/schema';
 import { type LessonMode, lessonStars, nextStreak, quizStars } from '../logic/scoring';
-import { type Card, gradeFromMistakes, newCard, review } from '../logic/srs';
+import { type Card, gradeFromMistakes, newCard, relearned, review } from '../logic/srs';
 import { type Slips, updateSlips } from '../logic/slips';
 
 export interface LessonProgress {
@@ -47,7 +47,8 @@ interface ProgressState {
   addXp: (amount: number) => void;
   completeLesson: (lessonId: string, mode: LessonMode, mistakes?: number) => void;
   recordQuiz: (openingId: string, tier: Tier, ratio: number) => void;
-  reviewLine: (lessonId: string, mistakes: number) => void;
+  /** `retry`: the in-session second try of a line you got wrong; it doesn't count as another review. */
+  reviewLine: (lessonId: string, mistakes: number, retry?: boolean) => void;
   /** Make lines due in Daily Review now. With `onlyStudied`, lines never practised are skipped. Returns how many were queued. */
   queueLines: (lessonIds: string[], onlyStudied?: boolean) => number;
   /** After a Practice/Recall/Review run: which of your plies were played and which of them you got wrong. */
@@ -112,11 +113,13 @@ export const useProgress = create<ProgressState>()(
             },
           };
         }),
-      reviewLine: (lessonId, mistakes) =>
-        set((s) => ({
-          cards: { ...s.cards, [lessonId]: review(s.cards[lessonId] ?? newCard(), gradeFromMistakes(mistakes)) },
-          updated: without(s.updated, lessonId),
-        })),
+      reviewLine: (lessonId, mistakes, retry = false) =>
+        set((s) => {
+          const card = s.cards[lessonId] ?? newCard();
+          // A retry with mistakes leaves the first try's schedule alone (it comes back again in the session).
+          const next = !retry ? review(card, gradeFromMistakes(mistakes)) : mistakes === 0 ? relearned(card) : card;
+          return { cards: { ...s.cards, [lessonId]: next }, updated: without(s.updated, lessonId) };
+        }),
       queueLines: (lessonIds, onlyStudied = false) => {
         const now = Date.now();
         let n = 0;

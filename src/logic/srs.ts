@@ -30,6 +30,14 @@ export function review(card: Card, grade: number, now = Date.now()): Card {
   return { ease, interval, reps, due: now + interval * DAY };
 }
 
+/**
+ * A line you got wrong and then fixed in the same session: the session's first try already counted as the review,
+ * so the fix only brings it back tomorrow to check it stuck (no second step up the intervals).
+ */
+export function relearned(card: Card, now = Date.now()): Card {
+  return { ...card, interval: 1, due: now + DAY };
+}
+
 export function isDue(card: Card, now = Date.now()): boolean {
   return card.due <= now;
 }
