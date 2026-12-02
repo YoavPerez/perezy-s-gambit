@@ -12,7 +12,7 @@ import { allowReminders, scheduleReminders } from '../logic/reminders';
 import { troubleSpots } from '../logic/slips';
 import { parseLine } from '../logic/pgn';
 import { Capacitor } from '@capacitor/core';
-import { APP_VERSION, checkForUpdate } from '../logic/otaUpdate';
+import { APP_VERSION, checkForUpdate, lastUpdateError } from '../logic/otaUpdate';
 import SuggestFix from '../components/SuggestFix';
 
 export default function ProfileScreen() {
@@ -263,6 +263,7 @@ const CHECK_MSG: Record<string, string> = {
   ota: 'Update downloaded. It will be used the next time you open the app.',
   apk: 'This update needs a new APK. Use the Download button on Home.',
   error: "Couldn't check for updates. Are you online?",
+  failed: "Found an update but couldn't download it.",
   skipped: '',
 };
 
@@ -278,7 +279,8 @@ function VersionInfo() {
             className="btn-ghost px-3 py-1 text-xs"
             onClick={async () => {
               setMsg('Checking…');
-              setMsg(CHECK_MSG[await checkForUpdate(true)] || null);
+              const r = await checkForUpdate(true);
+              setMsg(r === 'failed' ? `${CHECK_MSG.failed} (${lastUpdateError})` : CHECK_MSG[r] || null);
             }}
           >
             Check for updates

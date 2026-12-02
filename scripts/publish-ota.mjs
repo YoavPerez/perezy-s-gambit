@@ -3,6 +3,7 @@
 //   npm run apk:publish   native change: also builds the APK and releases it as "apk-v<versionCode>" first
 // Needs package.json "ota.repo" ("owner/repo") and a GITHUB_TOKEN env var with Contents read/write on that repo.
 import { execFileSync, execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -112,6 +113,8 @@ const manifest = {
   url: `https://github.com/${repo}/releases/download/${webTag}/bundle-${version}.zip`,
   minNativeVersion: versionCode,
   apkUrl: `https://github.com/${repo}/releases/download/${apkTag}/${apkName}`,
+  // The updater plugin refuses bundles without a SHA-256 checksum of the zip.
+  checksum: createHash('sha256').update(readFileSync(zip)).digest('hex'),
 };
 writeFileSync(join(out, 'latest.json'), JSON.stringify(manifest, null, 2));
 // The newest release also carries the current APK, so .../releases/latest/download/perezys-gambit.apk always works.

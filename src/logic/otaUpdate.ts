@@ -19,6 +19,8 @@ export interface Manifest {
   url: string;
   minNativeVersion: number;
   apkUrl?: string;
+  /** SHA-256 (hex) of the zip; the updater plugin refuses to download a bundle without it. */
+  checksum?: string;
 }
 
 /** -1, 0 or 1 for dotted numeric versions ("1.0.10" > "1.0.9"). */
@@ -44,7 +46,11 @@ export const apkUpdate: { url: string | null; listeners: Set<() => void> } = { u
 let lastCheck = 0;
 let busy = false;
 
-export type CheckResult = 'none' | 'ota' | 'apk' | 'error' | 'skipped';
+/** 'error': couldn't reach GitHub; 'failed': found an update but couldn't download it (see lastUpdateError). */
+export type CheckResult = 'none' | 'ota' | 'apk' | 'error' | 'failed' | 'skipped';
+
+/** Why the last download failed, shown under "Check for updates". */
+export let lastUpdateError = '';
 
 export async function checkForUpdate(force = false): Promise<CheckResult> {
   if (!Capacitor.isNativePlatform() || !MANIFEST_URL || busy) return 'skipped';
@@ -61,9 +67,15 @@ export async function checkForUpdate(force = false): Promise<CheckResult> {
       apkUpdate.url = m.apkUrl || RELEASES_URL;
       apkUpdate.listeners.forEach((f) => f());
     } else if (action === 'ota') {
-      const existing = (await CapacitorUpdater.list()).bundles.find((b) => b.version === m.version && b.status !== 'error');
-      const bundle = existing ?? (await CapacitorUpdater.download({ url: m.url, version: m.version }));
-      await CapacitorUpdater.next({ id: bundle.id });
+      try {
+        const existing = (await CapacitorUpdater.list()).bundles.find((b) => b.version === m.version && b.status === 'success');
+        const bundle = existing ?? (await CapacitorUpdater.download({ url: m.url, version: m.version, checksum: m.checksum }));
+        await CapacitorUpdater.next({ id: bundle.id });
+        lastUpdateError = '';
+      } catch (e) {
+        lastUpdateError = e instanceof Error ? e.message : String(e);
+        return 'failed';
+      }
     }
     return action;
   } catch {
