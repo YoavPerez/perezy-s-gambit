@@ -83,8 +83,10 @@ export default function PlayScreen() {
         setThinking(false);
         setSans((s) => [...s, mv.san]);
       });
-    } else if (showEval) {
-      engine.analyse(fen, 14, (s) => !cancelled && setScore(s));
+    } else {
+      // Take back / restart / switch sides while Stockfish was thinking: its move is dropped, so stop "thinking…".
+      setThinking(false);
+      if (showEval) engine.analyse(fen, 14, (s) => !cancelled && setScore(s));
     }
     return () => {
       cancelled = true;
