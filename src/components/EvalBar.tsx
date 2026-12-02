@@ -22,15 +22,15 @@ export default function EvalBar({
     const whiteLeft = orientation === 'white';
     const labelOnWhite = share >= 0.5;
     return (
-      <div className="relative h-3.5 w-full shrink-0 overflow-hidden rounded-md bg-ink-900 ring-1 ring-white/10" title={`Evaluation ${label}`}>
+      <div className="relative h-3.5 w-full shrink-0 overflow-hidden rounded-md bg-chess-black ring-1 ring-white/10" title={`Evaluation ${label}`}>
         <div
-          className={`absolute inset-y-0 bg-slate-100 transition-all duration-500 ${whiteLeft ? 'left-0' : 'right-0'}`}
+          className={`absolute inset-y-0 bg-chess-white transition-all duration-500 ${whiteLeft ? 'left-0' : 'right-0'}`}
           style={{ width: `${share * 100}%` }}
         />
         <div
           className={`absolute inset-y-0 px-1.5 text-[10px] font-bold leading-[14px] ${
             labelOnWhite === whiteLeft ? 'left-0' : 'right-0'
-          } ${labelOnWhite ? 'text-ink-900' : 'text-slate-100'}`}
+          } ${labelOnWhite ? 'text-chess-black' : 'text-chess-white'}`}
         >
           {label}
         </div>
@@ -39,14 +39,14 @@ export default function EvalBar({
   }
   const whiteBottom = orientation === 'white';
   return (
-    <div className="relative w-6 shrink-0 self-stretch overflow-hidden rounded-lg bg-ink-900 ring-1 ring-white/10" title={`Evaluation ${label}`}>
+    <div className="relative w-6 shrink-0 self-stretch overflow-hidden rounded-lg bg-chess-black ring-1 ring-white/10" title={`Evaluation ${label}`}>
       <div
-        className={`absolute inset-x-0 bg-slate-100 transition-all duration-500 ${whiteBottom ? 'bottom-0' : 'top-0'}`}
+        className={`absolute inset-x-0 bg-chess-white transition-all duration-500 ${whiteBottom ? 'bottom-0' : 'top-0'}`}
         style={{ height: `${share * 100}%` }}
       />
       <div
         className={`absolute inset-x-0 text-center text-[10px] font-bold ${
-          share >= 0.5 === whiteBottom ? 'bottom-1 text-ink-900' : 'top-1 text-slate-100'
+          share >= 0.5 === whiteBottom ? 'bottom-1 text-chess-black' : 'top-1 text-chess-white'
         }`}
       >
         {label}

@@ -4,7 +4,7 @@ import { LogoMark } from '../components/Logo';
 import { OPENINGS, findLesson, openingProgress } from '../data/openings';
 import { TIERS, TIER_LABEL } from '../data/schema';
 import { levelFromXp, rankForLevel } from '../logic/scoring';
-import { quizKey, useProgress } from '../store/progress';
+import { type Theme, quizKey, useProgress } from '../store/progress';
 import { Bar, ProgressRing } from '../components/ui';
 import { BOARD_THEMES } from '../components/Board';
 import { exportBackup, importBackup } from '../logic/backup';
@@ -14,6 +14,12 @@ import { parseLine } from '../logic/pgn';
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION, checkForUpdate, lastUpdateError } from '../logic/otaUpdate';
 import SuggestFix from '../components/SuggestFix';
+
+const THEMES: [Theme, string][] = [
+  ['dark', '🌙 Dark'],
+  ['light', '☀️ Light'],
+  ['system', '📱 Auto'],
+];
 
 export default function ProfileScreen() {
   const state = useProgress();
@@ -25,6 +31,14 @@ export default function ProfileScreen() {
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-8">
+      <div className="mb-2 flex justify-end">
+        <button
+          className="btn-ghost px-3 py-1.5 text-sm"
+          onClick={() => document.getElementById('settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        >
+          ⚙ Settings
+        </button>
+      </div>
       <section className="card mb-6 flex flex-wrap items-center gap-6 p-6">
         <div className="grid h-20 w-20 place-items-center rounded-3xl bg-ink-900 ring-1 ring-white/10"><LogoMark height={64} /></div>
         <div className="min-w-[200px] flex-1">
@@ -86,11 +100,27 @@ export default function ProfileScreen() {
         })}
       </div>
 
-      <h2 className="mb-3 text-lg font-bold">Settings</h2>
+      <h2 id="settings" className="mb-3 scroll-mt-16 text-lg font-bold">Settings</h2>
       <div className="card space-y-4 p-5 text-sm">
+        <div>
+          <div className="mb-2 text-slate-400">Theme</div>
+          <div className="flex gap-1 rounded-xl bg-ink-900 p-1" role="radiogroup" aria-label="Theme">
+            {THEMES.map(([id, label]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={state.settings.theme === id}
+                className={`tab ${state.settings.theme === id ? 'tab-active' : ''}`}
+                onClick={() => state.updateSettings({ theme: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="flex items-center gap-3">
           <input type="checkbox" checked={state.settings.sound} onChange={(e) => state.updateSettings({ sound: e.target.checked })} />
-          Sound effects
+          Sound effects {!state.settings.sound && <span className="text-slate-500">(muted)</span>}
         </label>
         <label className="flex items-center gap-3">
           <input

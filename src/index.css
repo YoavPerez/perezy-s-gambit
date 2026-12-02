@@ -3,6 +3,60 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme colours as "R G B" (see tailwind.config.js). Dark is the default; Profile → Settings → Theme adds .light. */
+  :root {
+    --c-ink-900: 15 17 23;
+    --c-ink-800: 22 26 35;
+    --c-ink-700: 30 35 48;
+    --c-ink-600: 42 49 66;
+    --c-ink-500: 58 67 88;
+    --c-slate-100: 241 245 249;
+    --c-slate-200: 226 232 240;
+    --c-slate-300: 203 213 225;
+    --c-slate-400: 148 163 184;
+    --c-slate-500: 100 116 139;
+    --c-slate-600: 71 85 105;
+    --c-white: 255 255 255;
+    --c-lotus-300: 249 168 212;
+    --c-lotus-400: 244 114 182;
+    --c-emerald-300: 110 231 183;
+    --c-emerald-400: 52 211 153;
+    --c-amber-300: 252 211 77;
+    --c-amber-400: 251 191 36;
+    --c-rose-300: 253 164 175;
+    --c-rose-400: 251 113 133;
+    --c-sky-300: 125 211 252;
+    --c-sky-400: 56 189 248;
+    --c-orange-300: 253 186 116;
+    --c-orange-400: 251 146 60;
+  }
+  html.light {
+    color-scheme: light;
+    --c-ink-900: 243 240 247;
+    --c-ink-800: 255 255 255;
+    --c-ink-700: 235 230 242;
+    --c-ink-600: 221 213 234;
+    --c-ink-500: 200 189 217;
+    --c-slate-100: 15 23 42;
+    --c-slate-200: 30 41 59;
+    --c-slate-300: 51 65 85;
+    --c-slate-400: 71 85 105;
+    --c-slate-500: 100 116 139;
+    --c-slate-600: 148 163 184;
+    --c-white: 15 23 42;
+    --c-lotus-300: 190 24 93;
+    --c-lotus-400: 219 39 119;
+    --c-emerald-300: 4 120 87;
+    --c-emerald-400: 5 150 105;
+    --c-amber-300: 180 83 9;
+    --c-amber-400: 180 83 9;
+    --c-rose-300: 190 18 60;
+    --c-rose-400: 225 29 72;
+    --c-sky-300: 3 105 161;
+    --c-sky-400: 2 132 199;
+    --c-orange-300: 194 65 12;
+    --c-orange-400: 234 88 12;
+  }
   /* Pages may only scroll up and down: nothing is allowed to push the page wider than the screen. */
   html,
   body {
@@ -16,6 +70,12 @@
       #0f1117;
     min-height: 100vh;
   }
+  html.light body {
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(236, 72, 153, 0.1), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(99, 102, 241, 0.1), transparent 60%),
+      #f3f0f7;
+  }
 }
 
 @layer components {
@@ -27,13 +87,13 @@
       active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
-    @apply btn bg-gradient-to-r from-lotus-500 to-fuchsia-500 text-white shadow-lg shadow-lotus-500/25 hover:brightness-110;
+    @apply btn bg-gradient-to-r from-lotus-500 to-fuchsia-500 text-[#fff] shadow-lg shadow-lotus-500/25 hover:brightness-110;
   }
   .btn-ghost {
     @apply btn bg-white/5 text-slate-200 hover:bg-white/10;
   }
   .btn-success {
-    @apply btn bg-emerald-500 text-white hover:bg-emerald-400;
+    @apply btn bg-emerald-500 text-[#fff] hover:bg-emerald-400;
   }
   .chip {
     @apply inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-300;

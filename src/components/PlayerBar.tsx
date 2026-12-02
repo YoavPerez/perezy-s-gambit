@@ -26,7 +26,7 @@ export default function PlayerBar({
   const taken = material.captured[me];
   return (
     <div className="flex w-full min-w-0 items-center gap-2 text-sm">
-      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-base ${color === 'white' ? 'bg-slate-100 text-ink-900' : 'bg-ink-900 text-slate-100 ring-1 ring-white/20'}`}>
+      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-base ${color === 'white' ? 'bg-chess-white text-chess-black' : 'bg-chess-black text-chess-white ring-1 ring-white/20'}`}>
         {color === 'white' ? '♔' : '♚'}
       </span>
       <span className="truncate font-semibold">

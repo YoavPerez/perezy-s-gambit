@@ -18,11 +18,15 @@ export interface QuizProgress {
   attempts: number;
 }
 
+export type Theme = 'dark' | 'light' | 'system';
+
 interface Settings {
   sound: boolean;
   engineSkill: number;
   showCoordinates: boolean;
   boardTheme: 'rose' | 'green' | 'blue' | 'wood';
+  /** App colours; 'system' follows the device's light/dark setting. */
+  theme: Theme;
   /** Daily review reminder (Android app only), at "HH:MM" local time. */
   reminder: { on: boolean; time: string };
 }
@@ -71,7 +75,7 @@ const initial = {
   linesTracked: false,
   slips: {} as Slips,
   starred: [] as string[],
-  settings: { sound: true, engineSkill: 6, showCoordinates: true, boardTheme: 'rose', reminder: { on: false, time: '19:00' } } as Settings,
+  settings: { sound: true, engineSkill: 6, showCoordinates: true, boardTheme: 'rose', theme: 'dark', reminder: { on: false, time: '19:00' } } as Settings,
 };
 
 function without<T>(rec: Record<string, T>, key: string): Record<string, T> {
