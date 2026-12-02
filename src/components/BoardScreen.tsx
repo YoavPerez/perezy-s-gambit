@@ -6,6 +6,27 @@ const MIN_PANEL = 96;
 const GAP = 8;
 /** Largest board on desktop. */
 const MAX_BOARD = 720;
+/** Phones: the handle between board and text, and how far it can shrink the board to make room for text. */
+const HANDLE_H = 16;
+const MIN_SCALE = 0.55;
+const SCALE_KEY = 'board-scale';
+
+function readScale() {
+  try {
+    const v = Number(localStorage.getItem(SCALE_KEY));
+    return v >= MIN_SCALE && v <= 1 ? v : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function saveScale(v: number) {
+  try {
+    localStorage.setItem(SCALE_KEY, String(v));
+  } catch {
+    // Private mode or storage blocked: the size just isn't remembered.
+  }
+}
 
 interface Props {
   /** Fixed rows at the top (header, tabs). Full width. */
@@ -85,9 +106,12 @@ function PhoneLayout({ top, above, below, panel, actions, children }: Props) {
   const belowRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const box = useSize(root);
-  const fixed = useSize(topRef).h + useSize(belowRef).h + useSize(actionsRef).h;
+  const fixed = useSize(topRef).h + useSize(belowRef).h + useSize(actionsRef).h + (panel ? HANDLE_H : 0);
   const gaps = GAP * [top || above, below, panel, actions].filter(Boolean).length + GAP;
   const boardH = Math.max(160, Math.floor(box.h - fixed - gaps - (panel ? MIN_PANEL : 0)));
+  // You choose how much of the screen the board takes: a smaller board leaves more lines for the coach text.
+  const [scale, setScale] = useState(readScale);
+  const boardW = Math.floor(box.w - 16);
 
   return (
     <div ref={root} className="flex h-full flex-col gap-2 px-2 pt-2">
@@ -97,18 +121,69 @@ function PhoneLayout({ top, above, below, panel, actions, children }: Props) {
           {above}
         </div>
       )}
-      <div className="flex shrink-0 justify-center">{box.w > 0 && children(Math.floor(box.w - 16), boardH)}</div>
+      <div className="flex shrink-0 justify-center">{box.w > 0 && children(Math.floor(boardW * scale), Math.floor(boardH * scale))}</div>
       {below && (
         <div ref={belowRef} className="shrink-0 space-y-1.5">
           {below}
         </div>
       )}
+      {panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />}
       {panel && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">{panel}</div>}
       {actions && (
         <div ref={actionsRef} className="shrink-0">
           {actions}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Drag up for more text (smaller board), down for a bigger board; a tap switches between the two. */
+function ResizeHandle({ scale, setScale, boardPx }: { scale: number; setScale: (v: number) => void; boardPx: number }) {
+  const drag = useRef<{ y: number; start: number; moved: boolean } | null>(null);
+  const clamp = (v: number) => Math.round(Math.min(1, Math.max(MIN_SCALE, v)) * 100) / 100;
+  const set = (v: number) => {
+    setScale(v);
+    saveScale(v);
+  };
+  return (
+    <div
+      role="slider"
+      aria-label="Board size: drag up for more text, down for a bigger board"
+      aria-valuemin={MIN_SCALE * 100}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(scale * 100)}
+      tabIndex={0}
+      className="-my-1 flex shrink-0 cursor-row-resize touch-none select-none items-center justify-center"
+      style={{ height: HANDLE_H }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { y: e.clientY, start: scale, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const dy = e.clientY - d.y;
+        if (Math.abs(dy) > 4) d.moved = true;
+        if (d.moved) setScale(clamp(d.start + dy / Math.max(1, boardPx)));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d) return;
+        if (d.moved) set(clamp(d.start + (e.clientY - d.y) / Math.max(1, boardPx)));
+        else set(scale > 0.8 ? 0.65 : 1);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        saveScale(scale);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowUp') set(clamp(scale - 0.05));
+        if (e.key === 'ArrowDown') set(clamp(scale + 0.05));
+      }}
+    >
+      <span className="h-1 w-12 rounded-full bg-white/25" />
     </div>
   );
 }
