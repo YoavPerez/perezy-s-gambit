@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Pages may only scroll up and down: nothing is allowed to push the page wider than the screen. */
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  body {
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(236, 72, 153, 0.12), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(99, 102, 241, 0.12), transparent 60%),
+      #0f1117;
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/5 bg-ink-800/80 shadow-xl shadow-black/20 backdrop-blur;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 font-semibold transition
+      active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-r from-lotus-500 to-fuchsia-500 text-white shadow-lg shadow-lotus-500/25 hover:brightness-110;
+  }
+  .btn-ghost {
+    @apply btn bg-white/5 text-slate-200 hover:bg-white/10;
+  }
+  .btn-success {
+    @apply btn bg-emerald-500 text-white hover:bg-emerald-400;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-300;
+  }
+  .tab {
+    @apply min-w-0 flex-1 truncate whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-400 transition hover:text-slate-200;
+  }
+  .tab-active {
+    @apply bg-ink-600 text-white shadow;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

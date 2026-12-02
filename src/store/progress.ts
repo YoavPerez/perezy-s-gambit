@@ -1,0 +1,151 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { Tier } from '../data/schema';
+import { type LessonMode, lessonStars, nextStreak, quizStars } from '../logic/scoring';
+import { type Card, gradeFromMistakes, newCard, review } from '../logic/srs';
+import { type Slips, updateSlips } from '../logic/slips';
+
+export interface LessonProgress {
+  done: LessonMode[];
+  recallMistakes?: number;
+  stars: number;
+}
+
+export interface QuizProgress {
+  best: number; // 0..1
+  stars: number;
+  passed: boolean;
+  attempts: number;
+}
+
+interface Settings {
+  sound: boolean;
+  engineSkill: number;
+  showCoordinates: boolean;
+  boardTheme: 'rose' | 'green' | 'blue' | 'wood';
+  /** Daily review reminder (Android app only), at "HH:MM" local time. */
+  reminder: { on: boolean; time: string };
+}
+
+interface ProgressState {
+  xp: number;
+  streak: { count: number; lastDay: string | null };
+  lessons: Record<string, LessonProgress>;
+  quizzes: Record<string, QuizProgress>;
+  cards: Record<string, Card>;
+  /** Fingerprint of each practised lesson's moves, to spot lines that changed in an update. */
+  lineVersions: Record<string, string>;
+  /** Lessons whose moves changed since they were practised; cleared once played again. */
+  updated: Record<string, true>;
+  /** Set once line versions have been recorded; before that, a missing version may mean an old line. */
+  linesTracked: boolean;
+  /** Your most-missed moves per lesson (see logic/slips). */
+  slips: Slips;
+  /** Openings marked as part of your repertoire. */
+  starred: string[];
+  settings: Settings;
+  addXp: (amount: number) => void;
+  completeLesson: (lessonId: string, mode: LessonMode, mistakes?: number) => void;
+  recordQuiz: (openingId: string, tier: Tier, ratio: number) => void;
+  reviewLine: (lessonId: string, mistakes: number) => void;
+  /** Make lines due in Daily Review now. With `onlyStudied`, lines never practised are skipped. Returns how many were queued. */
+  queueLines: (lessonIds: string[], onlyStudied?: boolean) => number;
+  /** After a Practice/Recall/Review run: which of your plies were played and which of them you got wrong. */
+  recordSlips: (lessonId: string, myPlies: number[], missed: number[]) => void;
+  toggleStar: (openingId: string) => void;
+  updateSettings: (s: Partial<Settings>) => void;
+  reset: () => void;
+}
+
+export const quizKey = (openingId: string, tier: Tier) => `${openingId}:${tier}`;
+
+const initial = {
+  xp: 0,
+  streak: { count: 0, lastDay: null as string | null },
+  lessons: {} as Record<string, LessonProgress>,
+  quizzes: {} as Record<string, QuizProgress>,
+  cards: {} as Record<string, Card>,
+  lineVersions: {} as Record<string, string>,
+  updated: {} as Record<string, true>,
+  linesTracked: false,
+  slips: {} as Slips,
+  starred: [] as string[],
+  settings: { sound: true, engineSkill: 6, showCoordinates: true, boardTheme: 'rose', reminder: { on: false, time: '19:00' } } as Settings,
+};
+
+function without<T>(rec: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in rec)) return rec;
+  const { [key]: _, ...rest } = rec;
+  return rest;
+}
+
+export const useProgress = create<ProgressState>()(
+  persist(
+    (set) => ({
+      ...initial,
+      addXp: (amount) => set((s) => ({ xp: s.xp + amount, streak: nextStreak(s.streak) })),
+      completeLesson: (lessonId, mode, mistakes) =>
+        set((s) => {
+          const prev = s.lessons[lessonId] ?? { done: [], stars: 0 };
+          const done = prev.done.includes(mode) ? prev.done : [...prev.done, mode];
+          const recallMistakes =
+            mode === 'recall' && mistakes !== undefined ? Math.min(prev.recallMistakes ?? 99, mistakes) : prev.recallMistakes;
+          const stars = Math.max(prev.stars, lessonStars(done, recallMistakes));
+          // Once a line has been practised, it enters the spaced-repetition deck.
+          const cards = mode !== 'learn' && !s.cards[lessonId] ? { ...s.cards, [lessonId]: newCard(Date.now() + 86_400_000) } : s.cards;
+          return { lessons: { ...s.lessons, [lessonId]: { done, recallMistakes, stars } }, cards, updated: without(s.updated, lessonId) };
+        }),
+      recordQuiz: (openingId, tier, ratio) =>
+        set((s) => {
+          const key = quizKey(openingId, tier);
+          const prev = s.quizzes[key] ?? { best: 0, stars: 0, passed: false, attempts: 0 };
+          const stars = quizStars(ratio);
+          return {
+            quizzes: {
+              ...s.quizzes,
+              [key]: {
+                best: Math.max(prev.best, ratio),
+                stars: Math.max(prev.stars, stars),
+                passed: prev.passed || stars > 0,
+                attempts: prev.attempts + 1,
+              },
+            },
+          };
+        }),
+      reviewLine: (lessonId, mistakes) =>
+        set((s) => ({
+          cards: { ...s.cards, [lessonId]: review(s.cards[lessonId] ?? newCard(), gradeFromMistakes(mistakes)) },
+          updated: without(s.updated, lessonId),
+        })),
+      queueLines: (lessonIds, onlyStudied = false) => {
+        const now = Date.now();
+        let n = 0;
+        set((s) => {
+          const cards = { ...s.cards };
+          for (const id of lessonIds) {
+            const c = cards[id];
+            if (c ? c.due <= now : onlyStudied && !s.lessons[id]) continue;
+            cards[id] = c ? { ...c, due: now } : newCard(now);
+            n++;
+          }
+          return n ? { cards } : {};
+        });
+        return n;
+      },
+      recordSlips: (lessonId, myPlies, missed) => set((s) => ({ slips: updateSlips(s.slips, lessonId, myPlies, missed) })),
+      toggleStar: (id) =>
+        set((s) => ({ starred: s.starred.includes(id) ? s.starred.filter((x) => x !== id) : [...s.starred, id] })),
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      reset: () => set((s) => ({ ...initial, linesTracked: true, starred: s.starred })),
+    }),
+    {
+      name: 'opening-dojo-progress',
+      version: 1,
+      // Saved progress from before a setting existed gets that setting's default.
+      merge: (saved, current) => {
+        const p = (saved ?? {}) as Partial<ProgressState>;
+        return { ...current, ...p, settings: { ...current.settings, ...p.settings } };
+      },
+    },
+  ),
+);
