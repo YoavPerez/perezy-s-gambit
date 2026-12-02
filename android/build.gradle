@@ -23,10 +23,14 @@ allprojects {
         mavenCentral()
     }
     // The OTA updater plugin asks for libraries that need compileSdk 35; these versions do the same job on 34.
+    // Lifecycle must stay below 2.8: from 2.8 its libraries are multiplatform, and this Gradle/AGP picks their
+    // *desktop* builds, which leaves Android-only classes (ReportFragment...) out and crashes the app at launch.
     configurations.all {
         resolutionStrategy {
             force 'androidx.work:work-runtime:2.9.1'
-            force 'androidx.lifecycle:lifecycle-process:2.8.7'
+            eachDependency { details ->
+                if (details.requested.group == 'androidx.lifecycle') details.useVersion '2.6.2'
+            }
         }
     }
 }

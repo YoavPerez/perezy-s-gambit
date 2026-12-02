@@ -25,10 +25,19 @@ if (!process.env.FEEDBACK_TOKEN) {
 if (!token) fail('Set the GITHUB_TOKEN environment variable (a GitHub token with Contents read/write on the repo).');
 
 const api = async (path, opts = {}) => {
-  const res = await fetch(path.startsWith('http') ? path : `https://api.github.com/repos/${repo}${path}`, {
-    ...opts,
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', ...opts.headers },
-  });
+  const url = path.startsWith('http') ? path : `https://api.github.com/repos/${repo}${path}`;
+  const init = { ...opts, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', ...opts.headers } };
+  // GitHub closes idle connections during the long APK build; Node then fails once on the reused one, so retry.
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(url, init);
+      break;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
   if (!res.ok && res.status !== 404) fail(`GitHub ${opts.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
   return res.status === 404 ? null : res.json();
 };
