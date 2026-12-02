@@ -13,6 +13,7 @@ import { troubleSpots } from '../logic/slips';
 import { parseLine } from '../logic/pgn';
 import { Capacitor } from '@capacitor/core';
 import { APP_VERSION, checkForUpdate } from '../logic/otaUpdate';
+import SuggestFix from '../components/SuggestFix';
 
 export default function ProfileScreen() {
   const state = useProgress();
@@ -283,6 +284,7 @@ function VersionInfo() {
             Check for updates
           </button>
         )}
+        <SuggestFix className="btn-ghost px-3 py-1 text-xs" />
       </div>
       {msg && <p className="mt-1 text-xs">{msg}</p>}
     </div>

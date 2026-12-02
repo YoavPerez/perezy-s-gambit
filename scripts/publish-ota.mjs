@@ -19,6 +19,9 @@ const fail = (msg) => {
   process.exit(1);
 };
 if (!repo) fail('Set "ota": { "repo": "<github-user>/<repo>" } in package.json.');
+if (!process.env.FEEDBACK_TOKEN) {
+  console.warn('\n! FEEDBACK_TOKEN is not set: "Suggest a fix" in this build will open GitHub instead of sending directly.\n');
+}
 if (!token) fail('Set the GITHUB_TOKEN environment variable (a GitHub token with Contents read/write on the repo).');
 
 const api = async (path, opts = {}) => {

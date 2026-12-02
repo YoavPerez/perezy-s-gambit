@@ -10,6 +10,7 @@ import { useProgress } from '../store/progress';
 import { ProgressRing } from '../components/ui';
 import { BOARD_THEMES } from '../components/Board';
 import UpdateBanner from '../components/UpdateBanner';
+import SuggestFix from '../components/SuggestFix';
 
 export default function Home() {
   const [side, setSide] = useState<Side>('white');
@@ -81,6 +82,10 @@ export default function Home() {
           </div>
         </section>
       ))}
+      <div className="mt-8 flex flex-col items-center gap-2 text-center text-sm text-slate-500">
+        <span>Something wrong or missing?</span>
+        <SuggestFix />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import SuggestFix from './SuggestFix';
 
 const CHUNK_ERROR = /dynamically imported module|Importing a module script failed|Loading chunk|Failed to fetch/i;
 const RELOADED = 'opening-dojo-reloaded';
@@ -45,6 +46,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
           >
             Home
           </button>
+        </div>
+        <div className="mt-3">
+          <SuggestFix context={{ error: String(this.state.error.message ?? this.state.error) }} />
         </div>
         <p className="mt-6 break-words font-mono text-[11px] text-slate-600">{String(this.state.error.message ?? this.state.error)}</p>
       </div>

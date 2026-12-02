@@ -10,6 +10,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __OTA_REPO__: JSON.stringify(pkg.ota?.repo ?? ''),
+    // Issues-only GitHub token for "Suggest a fix" (src/logic/feedback.ts); from the environment, never committed.
+    __FEEDBACK_TOKEN__: JSON.stringify(process.env.FEEDBACK_TOKEN ?? ''),
   },
   test: { environment: 'node' },
 } as any);
