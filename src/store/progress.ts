@@ -59,6 +59,7 @@ interface ProgressState {
   recordSlips: (lessonId: string, myPlies: number[], missed: number[]) => void;
   toggleStar: (openingId: string) => void;
   updateSettings: (s: Partial<Settings>) => void;
+  /** Clears progress, XP and review cards; keeps starred openings and settings. */
   reset: () => void;
 }
 
@@ -143,7 +144,8 @@ export const useProgress = create<ProgressState>()(
       toggleStar: (id) =>
         set((s) => ({ starred: s.starred.includes(id) ? s.starred.filter((x) => x !== id) : [...s.starred, id] })),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
-      reset: () => set((s) => ({ ...initial, linesTracked: true, starred: s.starred })),
+      // Your repertoire and settings (theme, sound, reminder…) aren't progress, so a reset keeps them.
+      reset: () => set((s) => ({ ...initial, linesTracked: true, starred: s.starred, settings: s.settings })),
     }),
     {
       name: 'opening-dojo-progress',

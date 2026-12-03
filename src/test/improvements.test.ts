@@ -80,6 +80,16 @@ describe('repertoire', () => {
     useProgress.getState().toggleStar('london');
     expect(useProgress.getState().starred).toEqual([]);
   });
+  it('reset clears progress but keeps the settings', () => {
+    useProgress.getState().updateSettings({ theme: 'light', sound: false });
+    useProgress.getState().addXp(50);
+    useProgress.getState().reset();
+    const s = useProgress.getState();
+    expect(s.xp).toBe(0);
+    expect(s.settings.theme).toBe('light');
+    expect(s.settings.sound).toBe(false);
+    s.updateSettings({ theme: 'dark', sound: true });
+  });
 });
 
 describe('play on', () => {

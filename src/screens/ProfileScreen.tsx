@@ -294,7 +294,8 @@ const CHECK_MSG: Record<string, string> = {
   apk: 'This update needs a new APK. Use the Download button on Home.',
   error: "Couldn't check for updates. Are you online?",
   failed: "Found an update but couldn't download it.",
-  skipped: '',
+  // The automatic check at startup is still running.
+  skipped: 'Already checking for updates… try again in a moment.',
 };
 
 function VersionInfo() {
@@ -310,7 +311,7 @@ function VersionInfo() {
             onClick={async () => {
               setMsg('Checking…');
               const r = await checkForUpdate(true);
-              setMsg(r === 'failed' ? `${CHECK_MSG.failed} (${lastUpdateError})` : CHECK_MSG[r] || null);
+              setMsg(r === 'failed' ? `${CHECK_MSG.failed} (${lastUpdateError})` : CHECK_MSG[r]);
             }}
           >
             Check for updates
