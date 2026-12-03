@@ -128,7 +128,10 @@ export default function GamesScreen() {
       </section>
 
       {games.length === 0 ? (
-        <div className="card p-8 text-center text-slate-400">No standard chess games found for this account.</div>
+        <>
+          <div className="card mb-8 p-8 text-center text-slate-400">No standard chess games found for this account.</div>
+          <EngineGames />
+        </>
       ) : (
         <>
           <Summary games={games} />
