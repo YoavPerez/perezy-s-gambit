@@ -5,6 +5,8 @@ import Board from './Board';
 import { EvalBoard, evalBoardSize } from './EvalBar';
 import { Coach, MoveStrip, Bar, type Mood } from './ui';
 import BoardScreen from './BoardScreen';
+import { MaterialRow } from './PlayerBar';
+import { materialFromFen } from '../logic/material';
 import { useIsMobile } from '../hooks/useIsMobile';
 import MoveInsight, { prevOf } from './MoveInsight';
 import { formatMoves, parseLine, tryMove } from '../logic/pgn';
@@ -451,7 +453,12 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
           </div>
         </>
       }
-      below={<MoveStrip sans={sans} current={current} onJump={mode === 'learn' || sandbox ? jump : undefined} />}
+      below={
+        <>
+          <MaterialRow side={side} material={materialFromFen(boardFen)} />
+          <MoveStrip sans={sans} current={current} onJump={mode === 'learn' || sandbox ? jump : undefined} />
+        </>
+      }
       panel={
         <>
           {!sbLast && footer}
