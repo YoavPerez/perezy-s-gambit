@@ -66,8 +66,16 @@ interface Props {
   actions?: React.ReactNode;
   /** Renders the board for the space it gets: the width, and the height left over for it. */
   children: (width: number, height: number) => React.ReactNode;
-  /** Let the player hide the `top` rows and (on phones) the panel, to give the board the whole screen. On by default. */
+  /**
+   * Let the player hide the header (the app's top bar and the `top` rows) and, on phones, the footer (the panel),
+   * to give the board the whole screen. On by default.
+   */
   collapsible?: boolean;
+}
+
+interface LayoutProps extends Props {
+  hideTop: boolean;
+  toggleTop: () => void;
 }
 
 /**
@@ -102,6 +110,14 @@ function useSize(): [(el: HTMLElement | null) => void, { w: number; h: number }]
 export default function BoardScreen({ top, above, below, panel, actions, children, collapsible = true }: Props) {
   const mobile = useIsMobile();
   const [headerBottom, setHeaderBottom] = useState(0);
+  const [hideTopFlag, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
+  const hideTop = collapsible && hideTopFlag;
+
+  // "Hide header" also hides the app's top bar (logo and menu) while this screen is up.
+  useEffect(() => {
+    document.documentElement.classList.toggle('hide-topbar', hideTop);
+    return () => document.documentElement.classList.remove('hide-topbar');
+  }, [hideTop]);
 
   // Sit right under the app's top bar, whatever its height.
   useLayoutEffect(() => {
@@ -123,25 +139,24 @@ export default function BoardScreen({ top, above, below, panel, actions, childre
     };
   }, []);
 
-  const props = { top, above, below, panel, actions, children, collapsible };
+  const props = { top, above, below, panel, actions, children, collapsible, hideTop, toggleTop };
   return (
     <div
       className="fixed inset-x-0 bottom-0 z-20"
-      style={{ top: headerBottom, paddingBottom: mobile ? 'max(8px, env(safe-area-inset-bottom))' : 16 }}
+      style={{ top: hideTop ? 0 : headerBottom, paddingTop: hideTop ? 'env(safe-area-inset-top)' : undefined, paddingBottom: mobile ? 'max(8px, env(safe-area-inset-bottom))' : 16 }}
     >
       {mobile ? <PhoneLayout {...props} /> : <DesktopLayout {...props} />}
     </div>
   );
 }
 
-function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, children, collapsible }: Props) {
+function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, children, collapsible, hideTop, toggleTop }: LayoutProps) {
   const [root, box] = useSize();
   const [topRef, topSize] = useSize();
   const [belowRef, belowSize] = useSize();
   const [actionsRef, actionsSize] = useSize();
-  const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
   const [hidePanel, togglePanel] = useStoredFlag(HIDE_PANEL_KEY);
-  const top = collapsible && hideTop ? null : topRows;
+  const top = hideTop ? null : topRows;
   const panel = collapsible && hidePanel ? null : panelRows;
   const controls = collapsible && !!panelRows;
   const fixed =
@@ -169,7 +184,7 @@ function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, ch
       )}
       {controls ? (
         <div className="-my-1 flex shrink-0 items-center" style={{ height: CONTROLS_H }}>
-          {topRows ? (
+          {topRows || collapsible ? (
             <button className="w-28 rounded-md py-0.5 text-left text-xs font-medium text-slate-400 active:bg-white/10" onClick={toggleTop}>
               {hideTop ? '▾ Show header' : '▴ Hide header'}
             </button>
@@ -178,7 +193,7 @@ function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, ch
           )}
           <div className="min-w-0 flex-1">{panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />}</div>
           <button className="w-28 rounded-md py-0.5 text-right text-xs font-medium text-slate-400 active:bg-white/10" onClick={togglePanel}>
-            {hidePanel ? '▴ Show coach' : '▾ Hide coach'}
+            {hidePanel ? '▴ Show footer' : '▾ Hide footer'}
           </button>
         </div>
       ) : (
@@ -245,10 +260,9 @@ function ResizeHandle({ scale, setScale, boardPx }: { scale: number; setScale: (
   );
 }
 
-function DesktopLayout({ top: topRows, above, below, panel, actions, children, collapsible }: Props) {
-  // On desktop the board is limited by the height, so only the header rows are worth hiding.
-  const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
-  const top = collapsible && hideTop ? null : topRows;
+function DesktopLayout({ top: topRows, above, below, panel, actions, children, collapsible, hideTop, toggleTop }: LayoutProps) {
+  // On desktop the board is limited by the height, so only the header is worth hiding.
+  const top = hideTop ? null : topRows;
   const [left, box] = useSize();
   const [aboveRef, aboveSize] = useSize();
   const [belowRef, belowSize] = useSize();
@@ -273,7 +287,7 @@ function DesktopLayout({ top: topRows, above, below, panel, actions, children, c
           )}
         </div>
         <aside className="flex min-h-0 w-[400px] shrink-0 flex-col gap-3">
-          {collapsible && topRows && (
+          {collapsible && (
             <div className="-mb-2 flex shrink-0 justify-end">
               <button className="text-xs font-medium text-slate-400 hover:text-slate-200" onClick={toggleTop}>
                 {hideTop ? '▾ Show header' : '▴ Hide header for a bigger board'}

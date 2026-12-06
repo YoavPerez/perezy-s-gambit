@@ -111,3 +111,8 @@
     display: none;
   }
 }
+
+/* Board screens: "Hide header" hides the app's top bar too (see BoardScreen). */
+html.hide-topbar body > #root > header {
+  display: none;
+}
