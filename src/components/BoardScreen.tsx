@@ -66,15 +66,22 @@ interface Props {
   actions?: React.ReactNode;
   /** Renders the board for the space it gets: the width, and the height left over for it. */
   children: (width: number, height: number) => React.ReactNode;
-  /** Let the player hide the `top` rows and (on phones) the panel, to give the board the whole screen. */
+  /** Let the player hide the `top` rows and (on phones) the panel, to give the board the whole screen. On by default. */
   collapsible?: boolean;
 }
 
-function useSize(ref: React.RefObject<HTMLElement>) {
+/**
+ * Size of an element, kept up to date. Returns a callback ref, so an element that is unmounted and mounted again
+ * (a row that can be hidden and shown) is measured afresh instead of keeping the old element's size.
+ */
+function useSize(): [(el: HTMLElement | null) => void, { w: number; h: number }] {
+  const [el, setEl] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    if (!el) {
+      setSize({ w: 0, h: 0 });
+      return;
+    }
     const measure = () => {
       const r = el.getBoundingClientRect();
       setSize({ w: r.width, h: r.height });
@@ -83,8 +90,8 @@ function useSize(ref: React.RefObject<HTMLElement>) {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref]);
-  return size;
+  }, [el]);
+  return [setEl, size];
 }
 
 /**
@@ -92,7 +99,7 @@ function useSize(ref: React.RefObject<HTMLElement>) {
  * always in the same place, and nothing scrolls except the panel. The board gets as much room as the fixed rows
  * leave it, and the fixed rows don't change height with the content, so nothing jumps.
  */
-export default function BoardScreen({ top, above, below, panel, actions, children, collapsible = false }: Props) {
+export default function BoardScreen({ top, above, below, panel, actions, children, collapsible = true }: Props) {
   const mobile = useIsMobile();
   const [headerBottom, setHeaderBottom] = useState(0);
 
@@ -128,18 +135,17 @@ export default function BoardScreen({ top, above, below, panel, actions, childre
 }
 
 function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, children, collapsible }: Props) {
-  const root = useRef<HTMLDivElement>(null);
-  const topRef = useRef<HTMLDivElement>(null);
-  const belowRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const [root, box] = useSize();
+  const [topRef, topSize] = useSize();
+  const [belowRef, belowSize] = useSize();
+  const [actionsRef, actionsSize] = useSize();
   const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
   const [hidePanel, togglePanel] = useStoredFlag(HIDE_PANEL_KEY);
   const top = collapsible && hideTop ? null : topRows;
   const panel = collapsible && hidePanel ? null : panelRows;
   const controls = collapsible && !!panelRows;
-  const box = useSize(root);
   const fixed =
-    useSize(topRef).h + useSize(belowRef).h + useSize(actionsRef).h + (controls ? CONTROLS_H : panel ? HANDLE_H : 0);
+    topSize.h + belowSize.h + actionsSize.h + (controls ? CONTROLS_H : panel ? HANDLE_H : 0);
   const gaps = GAP * [top || above, below, panel || controls, actions].filter(Boolean).length + GAP;
   const boardH = Math.max(160, Math.floor(box.h - fixed - gaps - (panel ? MIN_PANEL : 0)));
   // You choose how much of the screen the board takes: a smaller board leaves more lines for the coach text.
@@ -163,11 +169,15 @@ function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, ch
       )}
       {controls ? (
         <div className="-my-1 flex shrink-0 items-center" style={{ height: CONTROLS_H }}>
-          <button className="w-24 text-left text-[11px] text-slate-500" onClick={toggleTop}>
-            {hideTop ? '▾ Show header' : '▴ Hide header'}
-          </button>
+          {topRows ? (
+            <button className="w-28 rounded-md py-0.5 text-left text-xs font-medium text-slate-400 active:bg-white/10" onClick={toggleTop}>
+              {hideTop ? '▾ Show header' : '▴ Hide header'}
+            </button>
+          ) : (
+            <span className="w-28" />
+          )}
           <div className="min-w-0 flex-1">{panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />}</div>
-          <button className="w-24 text-right text-[11px] text-slate-500" onClick={togglePanel}>
+          <button className="w-28 rounded-md py-0.5 text-right text-xs font-medium text-slate-400 active:bg-white/10" onClick={togglePanel}>
             {hidePanel ? '▴ Show coach' : '▾ Hide coach'}
           </button>
         </div>
@@ -239,11 +249,10 @@ function DesktopLayout({ top: topRows, above, below, panel, actions, children, c
   // On desktop the board is limited by the height, so only the header rows are worth hiding.
   const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
   const top = collapsible && hideTop ? null : topRows;
-  const left = useRef<HTMLDivElement>(null);
-  const aboveRef = useRef<HTMLDivElement>(null);
-  const belowRef = useRef<HTMLDivElement>(null);
-  const box = useSize(left);
-  const fixed = useSize(aboveRef).h + useSize(belowRef).h + GAP * 2;
+  const [left, box] = useSize();
+  const [aboveRef, aboveSize] = useSize();
+  const [belowRef, belowSize] = useSize();
+  const fixed = aboveSize.h + belowSize.h + GAP * 2;
   const boardH = Math.max(200, Math.min(MAX_BOARD, Math.floor(box.h - fixed)));
 
   return (
@@ -266,7 +275,7 @@ function DesktopLayout({ top: topRows, above, below, panel, actions, children, c
         <aside className="flex min-h-0 w-[400px] shrink-0 flex-col gap-3">
           {collapsible && topRows && (
             <div className="-mb-2 flex shrink-0 justify-end">
-              <button className="text-xs text-slate-500 hover:text-slate-300" onClick={toggleTop}>
+              <button className="text-xs font-medium text-slate-400 hover:text-slate-200" onClick={toggleTop}>
                 {hideTop ? '▾ Show header' : '▴ Hide header for a bigger board'}
               </button>
             </div>
