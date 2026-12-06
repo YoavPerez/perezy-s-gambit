@@ -320,9 +320,46 @@ export function classifyMove(
 }
 
 /** The full grade of a move, chess.com style, from best to worst. */
-export type MoveGrade = 'brilliant' | 'great' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
+export type MoveGrade = 'book' | 'brilliant' | 'great' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
 
-export const GRADES: MoveGrade[] = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+export const GRADES: MoveGrade[] = ['book', 'brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+
+let theory: Set<string> | null = null;
+/** Every position + move played in the app's lessons and traps, for either side: the opening "book". */
+function theoryMoves(openings: Opening[]): Set<string> {
+  if (theory && openings === OPENINGS) return theory;
+  const set = new Set<string>();
+  for (const o of openings)
+    for (const l of [...o.levels.flatMap((x) => x.lessons), ...(o.traps ?? [])])
+      for (const p of parseLine(l.line)) set.add(`${positionKey(p.before)}|${p.san}`);
+  if (openings === OPENINGS) theory = set;
+  return set;
+}
+
+/**
+ * How many moves from the start of the game are book moves: moves the lessons play (in any opening, for either
+ * side) from that position. Book ends at the first move that isn't one, even if the game later transposes back.
+ */
+export function bookLength(sans: string[], openings: Opening[] = OPENINGS): number {
+  const set = theoryMoves(openings);
+  const c = new Chess();
+  for (let i = 0; i < sans.length; i++) {
+    let san: string;
+    const before = c.fen();
+    try {
+      san = c.move(sans[i]).san;
+    } catch {
+      return i;
+    }
+    if (!set.has(`${positionKey(before)}|${san}`)) return i;
+  }
+  return sans.length;
+}
+
+/** A book move keeps the "book" grade unless the engine calls it a real error (lessons show some traps). */
+export function withBook(grades: MoveGrade[], book: number): MoveGrade[] {
+  return grades.map((g, i) => (i < book && g !== 'mistake' && g !== 'miss' && g !== 'blunder' ? 'book' : g));
+}
 
 type Score = { cp: number | null; mate: number | null };
 export interface GradeInput {

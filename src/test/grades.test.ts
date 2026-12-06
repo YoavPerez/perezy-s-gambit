@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { gradeMove, isSacrifice } from '../logic/gameReview';
+import { bookLength, gradeMove, isSacrifice, withBook } from '../logic/gameReview';
 
 const fenAfter = (sans: string) => {
   const c = new Chess();
@@ -54,5 +54,17 @@ describe('gradeMove', () => {
     expect(gradeMove({ fen: black, san: 'a6', before: s(-500, 'e7e5'), after: s(-60), prev: 'blunder' })).toBe('miss');
     // ...but throwing the game away entirely is still a blunder.
     expect(gradeMove({ fen: black, san: 'a6', before: s(-500, 'e7e5'), after: s(500), prev: 'blunder' })).toBe('blunder');
+  });
+});
+
+describe('book moves', () => {
+  it('counts the moves from the start that the lessons play', () => {
+    expect(bookLength('e4 e5 Nf3 Nc6 c3'.split(' '))).toBe(5); // Ponziani
+    expect(bookLength('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#'.split(' '))).toBeLessThan(5);
+    expect(bookLength('a4 h5 a5'.split(' '))).toBe(0);
+    expect(bookLength([])).toBe(0);
+  });
+  it('keeps real errors visible inside the book', () => {
+    expect(withBook(['best', 'good', 'inaccuracy', 'blunder', 'best'], 4)).toEqual(['book', 'book', 'book', 'blunder', 'best']);
   });
 });

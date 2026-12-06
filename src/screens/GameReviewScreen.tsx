@@ -8,7 +8,7 @@ import { Bar, Coach, MoveStrip } from '../components/ui';
 import BoardScreen from '../components/BoardScreen';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { type EngineScore, engine, formatScore } from '../engine/stockfish';
-import { GRADES, type MoveGrade, gradeMove, matchRepertoire, moveLabel, reviewBook } from '../logic/gameReview';
+import { GRADES, type MoveGrade, bookLength, gradeMove, matchRepertoire, moveLabel, reviewBook, withBook } from '../logic/gameReview';
 import { useProgress } from '../store/progress';
 import { materialFromFen } from '../logic/material';
 import { type PlyEval, type ReviewGame, useGames } from '../store/games';
@@ -24,6 +24,7 @@ const MATE_CP = 10000;
 
 /** How each grade looks: its symbol, text colour (follows the theme) and badge colour on the board (fixed). */
 const GRADE_STYLE: Record<MoveGrade, { mark: string; name: string; cls: string; badge: string; about: string }> = {
+  book: { mark: '📖', name: 'Book', cls: 'text-orange-300', badge: '#a88865', about: 'A known opening move: it is played in the app’s opening lessons.' },
   brilliant: { mark: '!!', name: 'Brilliant', cls: 'text-sky-300', badge: '#1baca6', about: 'A strong sacrifice: the piece can be taken, but that only helps the mover.' },
   great: { mark: '!', name: 'Great', cls: 'text-sky-400', badge: '#5c8bb0', about: 'The only good move here: everything else was much worse.' },
   best: { mark: '★', name: 'Best', cls: 'text-emerald-300', badge: '#81b64c', about: "Stockfish's top choice (or just as good)." },
@@ -88,9 +89,12 @@ export default function GameReviewScreen() {
   const mobile = useIsMobile();
   const [panelTab, setPanelTab] = useState<'move' | 'report' | 'opening'>('move');
 
+  const bookPlies = useMemo(() => (game ? bookLength(game.sans) : 0), [game]);
   const labels = useMemo(() => {
     const out: MoveGrade[] = [];
-    if (!evals || !game) return out;
+    if (!game) return out;
+    // Before the engine review, book moves are already known.
+    if (!evals) return game.sans.slice(0, bookPlies).map(() => 'book' as const);
     game.sans.forEach((san, i) => {
       out.push(
         gradeMove({
@@ -103,8 +107,8 @@ export default function GameReviewScreen() {
         }),
       );
     });
-    return out;
-  }, [evals, game, positions]);
+    return withBook(out, bookPlies);
+  }, [evals, game, positions, bookPlies]);
   const marks = useMemo(
     () => labels.map((g) => ({ text: GRADE_STYLE[g].mark, cls: GRADE_STYLE[g].cls, title: GRADE_STYLE[g].name })),
     [labels],
