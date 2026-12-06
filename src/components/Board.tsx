@@ -23,9 +23,11 @@ interface Props {
   maxWidth?: number;
   /** Fixed board side in pixels (phone layout); otherwise the board fills its container up to maxWidth. */
   size?: number;
+  /** A round symbol on a square's corner, like a move's grade on the square it went to. */
+  badge?: { square: Square; text: string; color: string; title?: string } | null;
 }
 
-export default function Board({ fen, orientation, onMove, arrows = [], highlights = {}, lastMove, flash, maxWidth = 640, size }: Props) {
+export default function Board({ fen, orientation, onMove, arrows = [], highlights = {}, lastMove, flash, maxWidth = 640, size, badge }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(480);
   const [selected, setSelected] = useState<Square | null>(null);
@@ -103,7 +105,7 @@ export default function Board({ fen, orientation, onMove, arrows = [], highlight
   }, [arrows]);
 
   return (
-    <div ref={wrapRef} className={size ? 'shrink-0' : 'w-full min-w-0'} style={size ? { width: size } : { maxWidth }}>
+    <div ref={wrapRef} className={`relative ${size ? 'shrink-0' : 'w-full min-w-0'}`} style={size ? { width: size } : { maxWidth }}>
       <Chessboard
         id="main-board"
         position={fen}
@@ -122,6 +124,43 @@ export default function Board({ fen, orientation, onMove, arrows = [], highlight
         animationDuration={220}
         autoPromoteToQueen
       />
+      {badge && <SquareBadge {...badge} orientation={orientation} boardWidth={size ?? width} />}
+    </div>
+  );
+}
+
+function SquareBadge({
+  square,
+  text,
+  color,
+  title,
+  orientation,
+  boardWidth,
+}: {
+  square: Square;
+  text: string;
+  color: string;
+  title?: string;
+  orientation: 'white' | 'black';
+  boardWidth: number;
+}) {
+  const sq = boardWidth / 8;
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  const col = orientation === 'white' ? file : 7 - file;
+  const row = orientation === 'white' ? 7 - rank : rank;
+  const d = Math.max(16, Math.round(sq * 0.42));
+  // Top-right corner of the square, nudged outward a little but kept inside the board.
+  const left = Math.min(boardWidth - d, (col + 1) * sq - d * 0.7);
+  const top = Math.max(0, row * sq - d * 0.3);
+  return (
+    <div
+      className="pointer-events-none absolute z-10 grid place-items-center rounded-full font-black leading-none text-[#fff] shadow-md ring-2 ring-[#fff]/80"
+      style={{ left, top, width: d, height: d, background: color, fontSize: Math.round(d * 0.55) }}
+      title={title}
+      aria-label={title}
+    >
+      {text}
     </div>
   );
 }

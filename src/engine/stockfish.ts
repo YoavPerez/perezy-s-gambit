@@ -6,12 +6,16 @@ export interface EngineScore {
   depth: number;
   bestMove: string | null;
   pv: string[];
+  /** The second-best line's score (only when asked for with `lines: 2`). */
+  second?: { cp: number | null; mate: number | null } | null;
 }
 
 type Job = {
   fen: string;
   go: string;
   skill?: number;
+  /** How many best lines to search (MultiPV). */
+  lines?: number;
   onInfo?: (s: EngineScore) => void;
   resolve: (s: EngineScore) => void;
 };
@@ -22,6 +26,7 @@ class StockfishEngine {
   private current: Job | null = null;
   private pending: Job | null = null;
   private latest: EngineScore | null = null;
+  private second: EngineScore['second'] = null;
 
   private boot(): Promise<void> {
     if (this.ready) return this.ready;
@@ -50,7 +55,13 @@ class StockfishEngine {
     if (!job) return;
     const whiteToMove = job.fen.split(' ')[1] === 'w';
     const sign = whiteToMove ? 1 : -1;
-    if (line.startsWith('info') && line.includes(' pv ') && !line.includes('multipv 2')) {
+    if (line.startsWith('info') && line.includes(' pv ') && / multipv [2-9]/.test(line)) {
+      if (line.includes(' multipv 2 ')) {
+        const cp = /score cp (-?\d+)/.exec(line);
+        const mate = /score mate (-?\d+)/.exec(line);
+        this.second = { cp: cp ? sign * Number(cp[1]) : null, mate: mate ? sign * Number(mate[1]) : null };
+      }
+    } else if (line.startsWith('info') && line.includes(' pv ')) {
       const depth = Number(/ depth (\d+)/.exec(line)?.[1] ?? 0);
       const cp = /score cp (-?\d+)/.exec(line);
       const mate = /score mate (-?\d+)/.exec(line);
@@ -68,9 +79,11 @@ class StockfishEngine {
       const result: EngineScore = {
         ...(this.latest ?? { cp: 0, mate: null, depth: 0, pv: [] }),
         bestMove: best && best !== '(none)' ? best : null,
+        ...(job.lines && job.lines > 1 ? { second: this.second } : {}),
       };
       this.current = null;
       this.latest = null;
+      this.second = null;
       job.resolve(result);
       this.startNext();
     }
@@ -82,6 +95,8 @@ class StockfishEngine {
     this.pending = null;
     this.current = job;
     this.send(`setoption name Skill Level value ${job.skill ?? 20}`);
+    this.send(`setoption name MultiPV value ${job.lines ?? 1}`);
+    this.second = null;
     this.send(`position fen ${job.fen}`);
     this.send(job.go);
   }
@@ -99,8 +114,8 @@ class StockfishEngine {
   }
 
   /** Evaluate a position, streaming intermediate results. */
-  analyse(fen: string, depth = 16, onInfo?: (s: EngineScore) => void) {
-    return this.enqueue({ fen, go: `go depth ${depth}`, onInfo, skill: 20 });
+  analyse(fen: string, depth = 16, onInfo?: (s: EngineScore) => void, lines = 1) {
+    return this.enqueue({ fen, go: `go depth ${depth}`, onInfo, skill: 20, lines });
   }
 
   /** Pick a move at the given skill (0–20). */

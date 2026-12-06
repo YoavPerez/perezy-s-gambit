@@ -8,7 +8,7 @@ import { Bar, Coach, MoveStrip } from '../components/ui';
 import BoardScreen from '../components/BoardScreen';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { type EngineScore, engine, formatScore } from '../engine/stockfish';
-import { type MoveLabel, classifyMove, matchRepertoire, moveLabel, reviewBook } from '../logic/gameReview';
+import { GRADES, type MoveGrade, gradeMove, matchRepertoire, moveLabel, reviewBook } from '../logic/gameReview';
 import { useProgress } from '../store/progress';
 import { materialFromFen } from '../logic/material';
 import { type PlyEval, type ReviewGame, useGames } from '../store/games';
@@ -22,11 +22,18 @@ import { playMoveSound } from '../logic/sound';
 const DEPTH = 12;
 const MATE_CP = 10000;
 
-const LABEL_STYLE: Record<Exclude<MoveLabel, 'good'>, { mark: string; cls: string }> = {
-  inaccuracy: { mark: '?!', cls: 'text-amber-300' },
-  mistake: { mark: '?', cls: 'text-orange-400' },
-  blunder: { mark: '??', cls: 'text-rose-400' },
+/** How each grade looks: its symbol, text colour (follows the theme) and badge colour on the board (fixed). */
+const GRADE_STYLE: Record<MoveGrade, { mark: string; name: string; cls: string; badge: string; about: string }> = {
+  brilliant: { mark: '!!', name: 'Brilliant', cls: 'text-sky-300', badge: '#1baca6', about: 'A strong sacrifice: the piece can be taken, but that only helps the mover.' },
+  great: { mark: '!', name: 'Great', cls: 'text-sky-400', badge: '#5c8bb0', about: 'The only good move here: everything else was much worse.' },
+  best: { mark: '★', name: 'Best', cls: 'text-emerald-300', badge: '#81b64c', about: "Stockfish's top choice (or just as good)." },
+  good: { mark: '✓', name: 'Good', cls: 'text-emerald-400', badge: '#95b776', about: 'A solid move, close to the best.' },
+  inaccuracy: { mark: '?!', name: 'Inaccuracy', cls: 'text-amber-300', badge: '#f7c631', about: 'Not a disaster, but a better move was there.' },
+  mistake: { mark: '?', name: 'Mistake', cls: 'text-orange-400', badge: '#ffa459', about: 'This gave away a good part of the advantage.' },
+  miss: { mark: '✗', name: 'Miss', cls: 'text-rose-300', badge: '#ff7769', about: "The opponent had just slipped, and this move didn't punish it." },
+  blunder: { mark: '??', name: 'Blunder', cls: 'text-rose-400', badge: '#fa412d', about: 'A serious error that changed the result of the position.' },
 };
+const BAD: ReadonlySet<MoveGrade> = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
 
 function uciToSan(fen: string, uci: string | null): { san: string; from: Square; to: Square } | null {
   if (!uci) return null;
@@ -82,9 +89,26 @@ export default function GameReviewScreen() {
   const [panelTab, setPanelTab] = useState<'move' | 'report' | 'opening'>('move');
 
   const labels = useMemo(() => {
-    if (!evals || !game) return [] as MoveLabel[];
-    return game.sans.map((_, i) => classifyMove(evals[i], evals[i + 1], i % 2 === 0 ? 'w' : 'b'));
-  }, [evals, game]);
+    const out: MoveGrade[] = [];
+    if (!evals || !game) return out;
+    game.sans.forEach((san, i) => {
+      out.push(
+        gradeMove({
+          fen: positions[i].fen,
+          san,
+          before: evals[i],
+          after: evals[i + 1],
+          prev: out[i - 1],
+          prevTo: positions[i].to ?? undefined,
+        }),
+      );
+    });
+    return out;
+  }, [evals, game, positions]);
+  const marks = useMemo(
+    () => labels.map((g) => ({ text: GRADE_STYLE[g].mark, cls: GRADE_STYLE[g].cls, title: GRADE_STYLE[g].name })),
+    [labels],
+  );
 
   const fen = positions[ply]?.fen ?? positions[0].fen;
   const analysing = progress !== null;
@@ -155,8 +179,9 @@ export default function GameReviewScreen() {
       if (c.isCheckmate()) out.push({ cp: c.turn() === 'w' ? -MATE_CP : MATE_CP, mate: null, best: null });
       else if (c.isGameOver()) out.push({ cp: 0, mate: null, best: null });
       else {
-        const r = await engine.analyse(positions[i].fen, DEPTH);
-        out.push({ cp: r.cp, mate: r.mate, best: r.bestMove });
+        // Two lines, so a move that was the only good one can be told apart ("great").
+        const r = await engine.analyse(positions[i].fen, DEPTH, undefined, 2);
+        out.push({ cp: r.cp, mate: r.mate, best: r.bestMove, second: r.second ?? null });
       }
       setProgress((i + 1) / positions.length);
     }
@@ -207,9 +232,8 @@ export default function GameReviewScreen() {
 
   const moments = labels
     .map((label, i) => ({ label, i }))
-    .filter(({ label, i }) => i % 2 === myMover && (label === 'mistake' || label === 'blunder'));
-  const counts = (side: number) =>
-    (['inaccuracy', 'mistake', 'blunder'] as const).map((l) => labels.filter((x, i) => x === l && i % 2 === side).length);
+    .filter(({ label, i }) => i % 2 === myMover && (label === 'mistake' || label === 'miss' || label === 'blunder'));
+  const count = (g: MoveGrade, side: number) => labels.filter((x, i) => x === g && i % 2 === side).length;
 
   const resultText =
     game.result === 'win'
@@ -252,12 +276,13 @@ export default function GameReviewScreen() {
         <>
           <span className="text-slate-400">Last move </span>
           <b className="font-mono">{moveLabel(ply - 1, last.san)}</b>
-          {last.label && last.label !== 'good' && (
-            <span className={`ml-2 font-bold ${LABEL_STYLE[last.label].cls}`}>
-              {LABEL_STYLE[last.label].mark} {last.label}
+          {last.label && (
+            <span className={`ml-2 font-bold ${GRADE_STYLE[last.label].cls}`}>
+              {GRADE_STYLE[last.label].mark} {GRADE_STYLE[last.label].name}
             </span>
           )}
-          {last.label && last.label !== 'good' && prevBest && (
+          {last.label && <div className="text-xs text-slate-400">{GRADE_STYLE[last.label].about}</div>}
+          {last.label && (BAD.has(last.label) || last.label === 'good') && prevBest && prevBest.san !== last.san && (
             <>
               <span className="text-slate-400"> · best was <b className="font-mono text-sky-300">{prevBest.san}</b></span>
               <button className="chip ml-2 hover:bg-white/10" onClick={() => tryFrom(ply - 1, prevBest.san)}>
@@ -288,20 +313,17 @@ export default function GameReviewScreen() {
         </>
       ) : evals ? (
         <>
-          <div className="grid grid-cols-[1fr_repeat(3,3.5rem)] gap-1 text-center">
+          <div className="grid grid-cols-[1.5rem_1fr_4rem_4rem] items-center gap-x-2 gap-y-0.5 text-center">
             <span />
-            <span className="text-amber-300">?!</span>
-            <span className="text-orange-400">?</span>
-            <span className="text-rose-400">??</span>
-            {[
-              ['You', myMover],
-              ['Opponent', 1 - myMover],
-            ].map(([who, side]) => (
-              <div key={who} className="contents">
-                <span className="text-left text-slate-300">{who}</span>
-                {counts(side as number).map((n, k) => (
-                  <span key={k} className="font-mono">{n}</span>
-                ))}
+            <span />
+            <span className="text-xs text-slate-400">You</span>
+            <span className="text-xs text-slate-400">Opponent</span>
+            {GRADES.map((g) => (
+              <div key={g} className="contents">
+                <span className={`font-bold ${GRADE_STYLE[g].cls}`}>{GRADE_STYLE[g].mark}</span>
+                <span className="text-left text-slate-300">{GRADE_STYLE[g].name}</span>
+                <span className="font-mono">{count(g, myMover)}</span>
+                <span className="font-mono text-slate-400">{count(g, 1 - myMover)}</span>
               </div>
             ))}
           </div>
@@ -320,9 +342,9 @@ export default function GameReviewScreen() {
                       onClick={() => setPly(i)}
                       className="flex w-full items-center gap-2 rounded-lg bg-white/[.03] px-3 py-1.5 text-left hover:bg-white/[.07]"
                     >
-                      <span className={`font-mono font-bold ${LABEL_STYLE[label as 'mistake'].cls}`}>
+                      <span className={`font-mono font-bold ${GRADE_STYLE[label].cls}`}>
                         {moveLabel(i, game.sans[i])}
-                        {LABEL_STYLE[label as 'mistake'].mark}
+                        {GRADE_STYLE[label].mark}
                       </span>
                       {b && <span className="text-slate-400">best {b.san}</span>}
                       <span className="ml-auto text-xs text-slate-500">
@@ -334,12 +356,12 @@ export default function GameReviewScreen() {
               </div>
             </div>
           ) : (
-            <div className="text-emerald-300">No mistakes or blunders from you — nice game!</div>
+            <div className="text-emerald-300">No mistakes, misses or blunders from you — nice game!</div>
           )}
         </>
       ) : (
         <>
-          <div className="text-slate-400">Run Stockfish over the whole game to find your inaccuracies, mistakes and blunders.</div>
+          <div className="text-slate-400">Run Stockfish over the whole game to grade every move, from brilliant to blunder.</div>
           <button className="btn-primary w-full" onClick={analyseGame}>
             🔍 Analyse game
           </button>
@@ -357,6 +379,11 @@ export default function GameReviewScreen() {
         onMove={analysing ? undefined : onMove}
         arrows={arrows}
         lastMove={varLast ? [varLast.from, varLast.to] : ply > 0 ? [positions[ply].from!, positions[ply].to!] : null}
+        badge={
+          !varLast && last?.label
+            ? { square: positions[ply].to!, text: GRADE_STYLE[last.label].mark, color: GRADE_STYLE[last.label].badge, title: GRADE_STYLE[last.label].name }
+            : null
+        }
         size={size}
       />
     </EvalBoard>
@@ -443,7 +470,7 @@ export default function GameReviewScreen() {
               onJump={(i) => (i < ply ? setPly(i + 1) : setVariation({ at: ply, sans: varSans.slice(0, i - ply + 1) }))}
             />
           ) : (
-            <MoveStrip sans={game.sans} current={ply} onJump={(i) => setPly(i + 1)} />
+            <MoveStrip sans={game.sans} current={ply} onJump={(i) => setPly(i + 1)} marks={marks} />
           )}
         </>
       }

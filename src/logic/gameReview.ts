@@ -318,3 +318,88 @@ export function classifyMove(
   if (drop >= 0.1) return 'inaccuracy';
   return 'good';
 }
+
+/** The full grade of a move, chess.com style, from best to worst. */
+export type MoveGrade = 'brilliant' | 'great' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
+
+export const GRADES: MoveGrade[] = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+
+type Score = { cp: number | null; mate: number | null };
+export interface GradeInput {
+  /** Position before the move. */
+  fen: string;
+  san: string;
+  /** Engine score of the position before the move, with its best move (UCI) and, if known, the second-best line. */
+  before: Score & { best: string | null; second?: Score | null };
+  /** Engine score of the position after the move. */
+  after: Score;
+  /** The grade of the opponent's previous move, if any. */
+  prev?: MoveGrade;
+  /** The square the opponent's previous move went to (a recapture there is rarely "great", just obvious). */
+  prevTo?: string;
+}
+
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** True when the move leaves the moved piece (knight or more) where the opponent can win it: a sacrifice. */
+export function isSacrifice(fen: string, san: string): boolean {
+  let m;
+  const c = new Chess(fen);
+  try {
+    m = c.move(san);
+  } catch {
+    return false;
+  }
+  const piece = m.promotion ?? m.piece;
+  const v = VALUE[piece];
+  if (v < 3) return false;
+  // Taking something worth as much is a trade, not a sacrifice.
+  if (m.captured && VALUE[m.captured] >= v) return false;
+  if (c.isCheckmate()) return false;
+  const defended = c.attackers(m.to, m.color).length > 0;
+  // A king can only take an undefended piece.
+  const attackers = c.attackers(m.to, c.turn()).filter((sq) => !defended || c.get(sq)?.type !== 'k');
+  if (!attackers.length) return false;
+  const cheapest = Math.min(...attackers.map((sq) => VALUE[c.get(sq)!.type]));
+  return !defended || cheapest < v;
+}
+
+/**
+ * Grade a move by how much it changed the mover's winning chances, chess.com style:
+ * - brilliant: a best (or as good) move that sacrifices a piece, when the game wasn't already won;
+ * - great: the engine's move when it was the only good one (the next best was much worse);
+ * - best / good: the engine's move, or close to it;
+ * - miss: after the opponent's mistake, a move that let the chance go (without blundering the game away);
+ * - inaccuracy / mistake / blunder: by how much the winning chances dropped.
+ */
+export function gradeMove({ fen, san, before, after, prev, prevTo }: GradeInput): MoveGrade {
+  const mover = fen.split(' ')[1] === 'w' ? 'w' : 'b';
+  const sign = mover === 'w' ? 1 : -1;
+  const wcBefore = sign * winningChances(before);
+  const wcAfter = sign * winningChances(after);
+  const drop = wcBefore - wcAfter;
+  let uci = '';
+  let recapture = false;
+  try {
+    const m = new Chess(fen).move(san);
+    uci = m.from + m.to + (m.promotion ?? '');
+    recapture = !!m.captured && m.to === prevTo;
+  } catch {
+    // Unreadable move: grade by the score alone.
+  }
+  const isBest = !!before.best && uci === before.best;
+  if (drop >= 0.1) {
+    const punishable = prev === 'mistake' || prev === 'blunder';
+    if (punishable && wcAfter > -0.2) return 'miss';
+    return classifyMove(before, after, mover);
+  }
+  if (isBest || drop <= 0.02) {
+    if (wcBefore < 0.8 && wcAfter > -0.3 && isSacrifice(fen, san)) return 'brilliant';
+    if (isBest && before.second && !recapture) {
+      const gap = wcBefore - sign * winningChances(before.second);
+      if (gap >= 0.25 && wcAfter > -0.5 && wcBefore < 0.9) return 'great';
+    }
+    return 'best';
+  }
+  return 'good';
+}

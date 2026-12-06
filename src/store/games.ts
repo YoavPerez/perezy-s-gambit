@@ -8,6 +8,8 @@ export interface PlyEval {
   mate: number | null;
   /** Best move in UCI notation. */
   best: string | null;
+  /** Score of the second-best move (analyses from 1.3.5 on), used to spot "great" only-moves. */
+  second?: { cp: number | null; mate: number | null } | null;
 }
 
 /** A game played against Stockfish in the app; it can be saved before it is over. */

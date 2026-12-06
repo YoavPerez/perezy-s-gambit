@@ -160,7 +160,18 @@ export function MoveList({ sans, current, onJump }: { sans: string[]; current: n
 }
 
 /** One-line, sideways-scrolling move list for the phone layout; keeps the current move in view. */
-export function MoveStrip({ sans, current, onJump }: { sans: string[]; current: number; onJump?: (ply: number) => void }) {
+export function MoveStrip({
+  sans,
+  current,
+  onJump,
+  marks,
+}: {
+  sans: string[];
+  current: number;
+  onJump?: (ply: number) => void;
+  /** A small symbol after each move (e.g. the engine's grade). */
+  marks?: ({ text: string; cls: string; title?: string } | undefined)[];
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>('[data-current]');
@@ -178,6 +189,11 @@ export function MoveStrip({ sans, current, onJump }: { sans: string[]; current: 
             className={`rounded px-1 ${i === current - 1 ? 'bg-lotus-500/30 text-white' : 'text-slate-300'}`}
           >
             {san}
+            {marks?.[i] && (
+              <span className={`ml-0.5 font-bold ${marks[i]!.cls}`} title={marks[i]!.title}>
+                {marks[i]!.text}
+              </span>
+            )}
           </button>
         </span>
       ))}
