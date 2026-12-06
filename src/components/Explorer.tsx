@@ -244,6 +244,7 @@ export default function Explorer({
 
   return (
     <BoardScreen
+      collapsible
       top={top}
       below={<MoveStrip sans={path} current={ply} onJump={(i) => setPly(i + 1)} />}
       panel={

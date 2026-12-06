@@ -436,6 +436,7 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
 
   return (
     <BoardScreen
+      collapsible
       top={
         <>
           {top}

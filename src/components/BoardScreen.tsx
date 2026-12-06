@@ -10,6 +10,31 @@ const MAX_BOARD = 720;
 const HANDLE_H = 16;
 const MIN_SCALE = 0.55;
 const SCALE_KEY = 'board-scale';
+/** With `collapsible`, the header rows and the coach panel can be hidden for a bigger board (remembered). */
+const HIDE_TOP_KEY = 'board-hide-top';
+const HIDE_PANEL_KEY = 'board-hide-panel';
+/** Phones, collapsible screens: the row with the handle and the hide/show buttons. */
+const CONTROLS_H = 24;
+
+function useStoredFlag(key: string): [boolean, () => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setOn((v) => {
+      try {
+        localStorage.setItem(key, v ? '0' : '1');
+      } catch {
+        // Storage blocked: the choice just isn't remembered.
+      }
+      return !v;
+    });
+  return [on, toggle];
+}
 
 function readScale() {
   try {
@@ -41,6 +66,8 @@ interface Props {
   actions?: React.ReactNode;
   /** Renders the board for the space it gets: the width, and the height left over for it. */
   children: (width: number, height: number) => React.ReactNode;
+  /** Let the player hide the `top` rows and (on phones) the panel, to give the board the whole screen. */
+  collapsible?: boolean;
 }
 
 function useSize(ref: React.RefObject<HTMLElement>) {
@@ -65,7 +92,7 @@ function useSize(ref: React.RefObject<HTMLElement>) {
  * always in the same place, and nothing scrolls except the panel. The board gets as much room as the fixed rows
  * leave it, and the fixed rows don't change height with the content, so nothing jumps.
  */
-export default function BoardScreen({ top, above, below, panel, actions, children }: Props) {
+export default function BoardScreen({ top, above, below, panel, actions, children, collapsible = false }: Props) {
   const mobile = useIsMobile();
   const [headerBottom, setHeaderBottom] = useState(0);
 
@@ -89,7 +116,7 @@ export default function BoardScreen({ top, above, below, panel, actions, childre
     };
   }, []);
 
-  const props = { top, above, below, panel, actions, children };
+  const props = { top, above, below, panel, actions, children, collapsible };
   return (
     <div
       className="fixed inset-x-0 bottom-0 z-20"
@@ -100,17 +127,24 @@ export default function BoardScreen({ top, above, below, panel, actions, childre
   );
 }
 
-function PhoneLayout({ top, above, below, panel, actions, children }: Props) {
+function PhoneLayout({ top: topRows, above, below, panel: panelRows, actions, children, collapsible }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const belowRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
+  const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
+  const [hidePanel, togglePanel] = useStoredFlag(HIDE_PANEL_KEY);
+  const top = collapsible && hideTop ? null : topRows;
+  const panel = collapsible && hidePanel ? null : panelRows;
+  const controls = collapsible && !!panelRows;
   const box = useSize(root);
-  const fixed = useSize(topRef).h + useSize(belowRef).h + useSize(actionsRef).h + (panel ? HANDLE_H : 0);
-  const gaps = GAP * [top || above, below, panel, actions].filter(Boolean).length + GAP;
+  const fixed =
+    useSize(topRef).h + useSize(belowRef).h + useSize(actionsRef).h + (controls ? CONTROLS_H : panel ? HANDLE_H : 0);
+  const gaps = GAP * [top || above, below, panel || controls, actions].filter(Boolean).length + GAP;
   const boardH = Math.max(160, Math.floor(box.h - fixed - gaps - (panel ? MIN_PANEL : 0)));
   // You choose how much of the screen the board takes: a smaller board leaves more lines for the coach text.
-  const [scale, setScale] = useState(readScale);
+  const [savedScale, setScale] = useState(readScale);
+  const scale = panel ? savedScale : 1;
   const boardW = Math.floor(box.w - 16);
 
   return (
@@ -127,8 +161,21 @@ function PhoneLayout({ top, above, below, panel, actions, children }: Props) {
           {below}
         </div>
       )}
-      {panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />}
+      {controls ? (
+        <div className="-my-1 flex shrink-0 items-center" style={{ height: CONTROLS_H }}>
+          <button className="w-24 text-left text-[11px] text-slate-500" onClick={toggleTop}>
+            {hideTop ? '▾ Show header' : '▴ Hide header'}
+          </button>
+          <div className="min-w-0 flex-1">{panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />}</div>
+          <button className="w-24 text-right text-[11px] text-slate-500" onClick={togglePanel}>
+            {hidePanel ? '▴ Show coach' : '▾ Hide coach'}
+          </button>
+        </div>
+      ) : (
+        panel && <ResizeHandle scale={scale} setScale={setScale} boardPx={boardW} />
+      )}
       {panel && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">{panel}</div>}
+      {!panel && <div className="flex-1" />}
       {actions && (
         <div ref={actionsRef} className="shrink-0">
           {actions}
@@ -188,7 +235,10 @@ function ResizeHandle({ scale, setScale, boardPx }: { scale: number; setScale: (
   );
 }
 
-function DesktopLayout({ top, above, below, panel, actions, children }: Props) {
+function DesktopLayout({ top: topRows, above, below, panel, actions, children, collapsible }: Props) {
+  // On desktop the board is limited by the height, so only the header rows are worth hiding.
+  const [hideTop, toggleTop] = useStoredFlag(HIDE_TOP_KEY);
+  const top = collapsible && hideTop ? null : topRows;
   const left = useRef<HTMLDivElement>(null);
   const aboveRef = useRef<HTMLDivElement>(null);
   const belowRef = useRef<HTMLDivElement>(null);
@@ -214,6 +264,13 @@ function DesktopLayout({ top, above, below, panel, actions, children }: Props) {
           )}
         </div>
         <aside className="flex min-h-0 w-[400px] shrink-0 flex-col gap-3">
+          {collapsible && topRows && (
+            <div className="-mb-2 flex shrink-0 justify-end">
+              <button className="text-xs text-slate-500 hover:text-slate-300" onClick={toggleTop}>
+                {hideTop ? '▾ Show header' : '▴ Hide header for a bigger board'}
+              </button>
+            </div>
+          )}
           {panel && <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">{panel}</div>}
           {actions && <div className="shrink-0">{actions}</div>}
         </aside>
