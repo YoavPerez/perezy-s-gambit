@@ -16,6 +16,7 @@ import qgd from './qgd';
 import kingsIndian from './kingsIndian';
 import slav from './slav';
 import scotch from './scotch';
+import ponziani from './ponziani';
 import vienna from './vienna';
 import kingsGambit from './kingsGambit';
 import catalan from './catalan';
@@ -50,6 +51,7 @@ export const OPENINGS: Opening[] = [
   kingsIndian,
   slav,
   scotch,
+  ponziani,
   vienna,
   kingsGambit,
   catalan,
