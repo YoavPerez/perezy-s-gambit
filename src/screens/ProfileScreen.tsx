@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LogoMark } from '../components/Logo';
 import { OPENINGS, findLesson, openingProgress } from '../data/openings';
 import { TIERS, TIER_LABEL } from '../data/schema';
-import { levelFromXp, rankForLevel } from '../logic/scoring';
+import { levelFromXp, liveStreak, rankForLevel } from '../logic/scoring';
 import { type Theme, quizKey, useProgress } from '../store/progress';
 import { Bar, ProgressRing } from '../components/ui';
 import { BOARD_THEMES } from '../components/Board';
@@ -51,7 +51,7 @@ export default function ProfileScreen() {
         </div>
         <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           {[
-            ['🔥', state.streak.count, 'day streak'],
+            ['🔥', liveStreak(state.streak), 'day streak'],
             ['⚡', state.xp, 'total XP'],
             ['📘', `${lessonsDone}/${totalLessons}`, 'lessons'],
             ['🏆', quizzesPassed, 'checkpoints'],

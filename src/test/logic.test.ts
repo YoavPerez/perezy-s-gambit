@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLine, formatMoves } from '../logic/pgn';
-import { lessonStars, levelFromXp, quizStars, nextStreak, dayKey } from '../logic/scoring';
+import { lessonStars, levelFromXp, quizStars, nextStreak, liveStreak, dayKey } from '../logic/scoring';
 import { gradeFromMistakes, newCard, review } from '../logic/srs';
 
 describe('pgn', () => {
@@ -46,6 +46,15 @@ describe('scoring', () => {
     expect(nextStreak({ count: 4, lastDay: dayKey(y) }).count).toBe(5);
     expect(nextStreak({ count: 4, lastDay: today }).count).toBe(4);
     expect(nextStreak({ count: 4, lastDay: '2000-01-01' }).count).toBe(1);
+    // Across a month and a year boundary.
+    expect(nextStreak({ count: 4, lastDay: '2026-02-28' }, '2026-03-01').count).toBe(5);
+    expect(nextStreak({ count: 4, lastDay: '2026-12-31' }, '2027-01-01').count).toBe(5);
+  });
+  it('shows a missed streak as 0 until the next practice', () => {
+    expect(liveStreak({ count: 12, lastDay: '2026-12-09' }, '2026-12-09')).toBe(12);
+    expect(liveStreak({ count: 12, lastDay: '2026-12-08' }, '2026-12-09')).toBe(12);
+    expect(liveStreak({ count: 12, lastDay: '2026-12-05' }, '2026-12-09')).toBe(0);
+    expect(liveStreak({ count: 0, lastDay: null }, '2026-12-09')).toBe(0);
   });
 });
 

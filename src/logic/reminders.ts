@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { useProgress } from '../store/progress';
+import { liveStreak } from './scoring';
 import type { Card } from './srs';
 
 /** Reminders are planned a week ahead, each with the number of lines that will be due by then. */
@@ -37,7 +38,7 @@ export async function scheduleReminders() {
   const ours = pending.notifications.filter((n) => n.id >= BASE_ID && n.id < BASE_ID + 100);
   if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
   if (!settings.reminder.on) return;
-  const plan = planReminders(cards, streak.count, settings.reminder.time);
+  const plan = planReminders(cards, liveStreak(streak), settings.reminder.time);
   if (!plan.length) return;
   await LocalNotifications.schedule({
     notifications: plan.map((r) => ({ id: r.id, title: 'Daily review', body: r.body, schedule: { at: r.at, allowWhileIdle: true } })),

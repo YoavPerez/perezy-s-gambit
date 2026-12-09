@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
 import { useProgress } from '../store/progress';
-import { levelFromXp, rankForLevel } from '../logic/scoring';
+import { levelFromXp, liveStreak, rankForLevel } from '../logic/scoring';
 
 export function Stars({ count, max = 3, size = 'text-base' }: { count: number; max?: number; size?: string }) {
   return (
@@ -67,7 +67,7 @@ const NAV = [
 
 export function TopBar() {
   const xp = useProgress((s) => s.xp);
-  const streak = useProgress((s) => s.streak);
+  const streak = liveStreak(useProgress((s) => s.streak));
   const { level, into, needed } = levelFromXp(xp);
   return (
     <header className="sticky top-0 z-30 border-b border-white/5 bg-ink-900/80 backdrop-blur">
@@ -89,7 +89,7 @@ export function TopBar() {
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-3">
           <span className="chip px-2 sm:px-2.5" title="Daily streak">
-            🔥 <b className="text-orange-300">{streak.count}</b>
+            🔥 <b className="text-orange-300">{streak}</b>
           </span>
           <div className="hidden w-40 sm:block" title={`${into}/${needed} XP to next level`}>
             <div className="mb-1 flex justify-between text-[11px] text-slate-400">

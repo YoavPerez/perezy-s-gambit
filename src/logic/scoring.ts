@@ -56,10 +56,19 @@ export function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The day key of the day before `day` ("YYYY-MM-DD"). */
+function dayBefore(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d - 1));
+}
+
 export function nextStreak(streak: { count: number; lastDay: string | null }, today = dayKey()) {
   if (streak.lastDay === today) return streak;
-  const y = new Date();
-  y.setDate(y.getDate() - 1);
-  const continued = streak.lastDay === dayKey(y);
+  const continued = streak.lastDay === dayBefore(today);
   return { count: continued ? streak.count + 1 : 1, lastDay: today };
+}
+
+/** The streak as it stands today: the saved count only lasts until the end of the day after the last practice. */
+export function liveStreak(streak: { count: number; lastDay: string | null }, today = dayKey()): number {
+  return streak.lastDay === today || streak.lastDay === dayBefore(today) ? streak.count : 0;
 }
