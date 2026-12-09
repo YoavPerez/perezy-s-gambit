@@ -55,6 +55,25 @@ export interface Trap extends Lesson {
   kind: 'punish' | 'avoid';
 }
 
+/** "Punish the slip": the opponent leaves the line with a natural-looking move that loses to one clear answer. */
+export interface Puzzle {
+  id: string;
+  /** SAN moves from the start, ending with the opponent's slip. */
+  moves: string;
+  /** The opponent's slip (the last of `moves`). */
+  slip: string;
+  /** The move the lessons expect from the opponent here. */
+  book: string;
+  /** The punishing move. */
+  answer: string;
+  /** Stockfish's line from the answer on (SAN, answer first). */
+  pv: string[];
+  /** How many centipawns the slip throws away, from our side's view. */
+  swing: number;
+  /** Stockfish's eval after the slip, from our side's view (centipawns; ±10000 is mate). */
+  eval: number;
+}
+
 export interface Level {
   tier: Tier;
   lessons: Lesson[];

@@ -1,7 +1,8 @@
 import type { Level, Opening, Question } from '../data/schema';
 import { parseLine } from './pgn';
 
-export type QuizItem = Question & { auto?: boolean };
+/** `auto`: a line-recall question made from a lesson; `puzzle`: a "Punish the slip" puzzle. */
+export type QuizItem = Question & { auto?: boolean; puzzle?: boolean };
 
 export function shuffle<T>(arr: T[], rand = Math.random): T[] {
   const a = [...arr];

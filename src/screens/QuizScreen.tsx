@@ -12,6 +12,7 @@ import { formatScore } from '../engine/stockfish';
 import { plyOf, pvToSan, useAnalysis } from '../hooks/useAnalysis';
 import { parseLine, formatMoves, sanToMove, tryMove } from '../logic/pgn';
 import { type QuizItem, buildCheckpoint, buildExam } from '../logic/quiz';
+import { buildPuzzleRound } from '../logic/puzzles';
 import { QUIZ_PASS, XP, quizStars } from '../logic/scoring';
 import { play, playMoveSound } from '../logic/sound';
 import { useProgress } from '../store/progress';
@@ -19,8 +20,9 @@ import BoardScreen from '../components/BoardScreen';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { playOnPath } from '../logic/playOn';
 
-const KIND_LABEL: Record<ChoiceKind | 'move' | 'recall', string> = {
+const KIND_LABEL: Record<ChoiceKind | 'move' | 'recall' | 'puzzle', string> = {
   move: '♟ Find the move',
+  puzzle: '⚡ Punish the slip',
   recall: '🧠 Line recall',
   idea: '💡 Opening ideas',
   plan: '🗺 Plans',
@@ -52,6 +54,7 @@ export default function QuizScreen() {
     if (!opening) return [];
     if (resume && seed === 0) return resume.items;
     if (tier === 'exam') return buildExam(opening);
+    if (tier === 'puzzles') return buildPuzzleRound(opening.id);
     const level = opening.levels.find((l) => l.tier === tier);
     return level ? buildCheckpoint(opening, level) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,6 +66,9 @@ export default function QuizScreen() {
   const [explore, setExplore] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const recordQuiz = useProgress((s) => s.recordQuiz);
+  const recordBest = useProgress((s) => s.recordBest);
+  const [newBest, setNewBest] = useState(false);
+  const puzzles = tier === 'puzzles';
   const addXp = useProgress((s) => s.addXp);
   const mobile = useIsMobile();
 
@@ -120,7 +126,8 @@ export default function QuizScreen() {
       return;
     }
     const ratio = correctCount / items.length;
-    if (tier !== 'exam') recordQuiz(opening!.id, tier as Tier, ratio);
+    if (puzzles) setNewBest(recordBest(`puzzles:${opening!.id}`, correctCount));
+    else if (tier !== 'exam') recordQuiz(opening!.id, tier as Tier, ratio);
     if (ratio >= QUIZ_PASS) {
       addXp(XP.quizPassed);
       play('levelUp');
@@ -137,7 +144,7 @@ export default function QuizScreen() {
     setDone(false);
   }
 
-  const tierLabel = tier === 'exam' ? 'Final Exam' : `${TIER_LABEL[tier as Tier]} Checkpoint`;
+  const tierLabel = tier === 'exam' ? 'Final Exam' : puzzles ? 'Punish the slip' : `${TIER_LABEL[tier as Tier]} Checkpoint`;
   const nextTier = TIERS[TIERS.indexOf(tier as Tier) + 1];
 
   if (done) {
@@ -149,7 +156,9 @@ export default function QuizScreen() {
       <div className="mx-auto max-w-3xl px-4 py-10">
         <div className="card animate-pop p-8 text-center">
           <div className="text-5xl">{passed ? '🏆' : '📚'}</div>
-          <h1 className="mt-3 text-3xl font-extrabold">{passed ? 'Checkpoint passed!' : 'Not quite yet'}</h1>
+          <h1 className="mt-3 text-3xl font-extrabold">
+            {puzzles ? (passed ? 'Ruthless!' : 'Keep hunting') : passed ? 'Checkpoint passed!' : 'Not quite yet'}
+          </h1>
           <p className="mt-1 text-slate-400">
             {opening.name} · {tierLabel}
           </p>
@@ -161,7 +170,9 @@ export default function QuizScreen() {
             <span className="ml-2 text-lg font-semibold text-slate-400">({Math.round(ratio * 100)}%)</span>
           </div>
           <p className="mt-2 text-sm text-slate-400">
-            {passed
+            {puzzles
+              ? `${newBest ? '🏆 New best! ' : ''}Every slip you punish here is one you'll spot over the board.`
+              : passed
               ? nextTier && tier !== 'exam'
                 ? `${TIER_LABEL[nextTier]} level unlocked!`
                 : 'You have mastered this opening.'
@@ -206,7 +217,7 @@ export default function QuizScreen() {
   if (best && !atStart) arrows.push([best.from, best.to, 'rgba(56, 189, 248, .8)']);
   const boardFen = answer ? exploreFen : fen;
   const exploreLast = explore.length ? sanToMove(explore.length > 1 ? fenOf(fen, explore.slice(0, -1)) : fen, explore[explore.length - 1]) : null;
-  const kindKey = q.type === 'move' ? (q.auto ? 'recall' : 'move') : q.kind;
+  const kindKey = q.type === 'move' ? (q.puzzle ? 'puzzle' : q.auto ? 'recall' : 'move') : q.kind;
 
   const showEval = !!answer;
   const board = (size: number) => (

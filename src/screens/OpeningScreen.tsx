@@ -6,6 +6,7 @@ import { quizKey, useProgress } from '../store/progress';
 import { Stars } from '../components/ui';
 import { matchRepertoire, scoreRate, winRate } from '../logic/gameReview';
 import { useGames } from '../store/games';
+import { ROUND, puzzlesFor } from '../logic/puzzles';
 
 const TIER_ICON = { beginner: '🌱', intermediate: '⚔️', advanced: '🔥', pro: '👑' } as const;
 const TIER_COLOR = {
@@ -22,6 +23,7 @@ export default function OpeningScreen() {
   const quizzes = useProgress((s) => s.quizzes);
   const updated = useProgress((s) => s.updated);
   const games = useGames((s) => s.games);
+  const bests = useProgress((s) => s.bests);
   if (!opening) return <div className="p-10 text-center">Opening not found.</div>;
 
   const passed = (t: (typeof opening.levels)[number]['tier']) => !!quizzes[quizKey(opening.id, t)]?.passed;
@@ -93,6 +95,31 @@ export default function OpeningScreen() {
               </Link>
             ))}
           </div>
+        </section>
+      )}
+
+      {puzzlesFor(opening.id).length > 0 && (
+        <section className="mb-10">
+          <h2 className="text-xl font-extrabold">⚡ Punish the slip</h2>
+          <p className="mb-3 text-sm text-slate-400">
+            Positions from this opening where the opponent leaves the line with a natural-looking move that loses. Find the
+            refutation. Always unlocked.
+          </p>
+          <Link
+            to={`/quiz/${opening.id}/puzzles`}
+            className="card flex min-w-0 items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-lotus-400/30 sm:max-w-md"
+          >
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-lg">⚡</div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">
+                {Math.min(ROUND, puzzlesFor(opening.id).length)} puzzles
+                <span className="font-normal text-slate-400"> from {puzzlesFor(opening.id).length}, checked by Stockfish</span>
+              </div>
+              <div className="text-xs text-slate-400">
+                {bests[`puzzles:${opening.id}`] ? `Best: ${bests[`puzzles:${opening.id}`]} solved` : 'Not tried yet'}
+              </div>
+            </div>
+          </Link>
         </section>
       )}
 
