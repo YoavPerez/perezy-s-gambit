@@ -47,6 +47,8 @@ interface ProgressState {
   slips: Slips;
   /** Openings marked as part of your repertoire. */
   starred: string[];
+  /** Personal bests in Drill and Time Trial (see logic/drill bestKey). */
+  bests: Record<string, number>;
   settings: Settings;
   addXp: (amount: number) => void;
   completeLesson: (lessonId: string, mode: LessonMode, mistakes?: number) => void;
@@ -58,6 +60,8 @@ interface ProgressState {
   /** After a Practice/Recall/Review run: which of your plies were played and which of them you got wrong. */
   recordSlips: (lessonId: string, myPlies: number[], missed: number[]) => void;
   toggleStar: (openingId: string) => void;
+  /** Saves `score` if it beats the best for `key`. Returns true when it's a new best. */
+  recordBest: (key: string, score: number) => boolean;
   updateSettings: (s: Partial<Settings>) => void;
   /** Clears progress, XP and review cards; keeps starred openings and settings. */
   reset: () => void;
@@ -76,6 +80,7 @@ const initial = {
   linesTracked: false,
   slips: {} as Slips,
   starred: [] as string[],
+  bests: {} as Record<string, number>,
   settings: { sound: true, engineSkill: 6, showCoordinates: true, boardTheme: 'rose', theme: 'dark', reminder: { on: false, time: '19:00' } } as Settings,
 };
 
@@ -87,7 +92,7 @@ function without<T>(rec: Record<string, T>, key: string): Record<string, T> {
 
 export const useProgress = create<ProgressState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...initial,
       addXp: (amount) => set((s) => ({ xp: s.xp + amount, streak: nextStreak(s.streak) })),
       completeLesson: (lessonId, mode, mistakes) =>
@@ -143,6 +148,11 @@ export const useProgress = create<ProgressState>()(
       recordSlips: (lessonId, myPlies, missed) => set((s) => ({ slips: updateSlips(s.slips, lessonId, myPlies, missed) })),
       toggleStar: (id) =>
         set((s) => ({ starred: s.starred.includes(id) ? s.starred.filter((x) => x !== id) : [...s.starred, id] })),
+      recordBest: (key, score) => {
+        if (score <= (get().bests[key] ?? 0)) return false;
+        set((s) => ({ bests: { ...s.bests, [key]: score } }));
+        return true;
+      },
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       // Your repertoire and settings (theme, sound, reminder…) aren't progress, so a reset keeps them.
       reset: () => set((s) => ({ ...initial, linesTracked: true, starred: s.starred, settings: s.settings })),

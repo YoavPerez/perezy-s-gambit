@@ -51,6 +51,14 @@ export default function OpeningScreen() {
             </div>
           ))}
         </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to={`/drill/drill?opening=${opening.id}`} className="btn-ghost px-3 py-2 text-sm">
+            🎯 Drill this opening
+          </Link>
+          <Link to={`/drill/trial?opening=${opening.id}`} className="btn-ghost px-3 py-2 text-sm">
+            ⏱ Time Trial
+          </Link>
+        </div>
         <ChessComRecord openingId={opening.id} games={games} />
       </section>
 

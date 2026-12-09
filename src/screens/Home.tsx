@@ -32,7 +32,7 @@ export default function Home() {
           Learn the best openings for White and Black step by step — from beginner ideas to pro-level theory.
           <span className="hidden sm:inline"> Every level ends with a checkpoint quiz, and lines you've learned come back for spaced-repetition review.</span>
         </p>
-        <div className="mt-4 flex gap-2 sm:mt-6 sm:gap-3">
+        <div className="mt-4 flex flex-wrap gap-2 sm:mt-6 sm:gap-3">
           <Link to="/review" className="btn-primary px-3 sm:px-4">
             🧠 Daily review{' '}
             {due > 0 && (
@@ -43,6 +43,12 @@ export default function Home() {
           </Link>
           <Link to="/play" className="btn-ghost px-3 sm:px-4">
             ⚔ Play vs Stockfish
+          </Link>
+          <Link to="/drill/drill" className="btn-ghost px-3 sm:px-4">
+            🎯 Drill
+          </Link>
+          <Link to="/drill/trial" className="btn-ghost px-3 sm:px-4">
+            ⏱ Time Trial
           </Link>
         </div>
       </section>

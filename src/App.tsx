@@ -10,6 +10,7 @@ const LessonScreen = lazy(() => import('./screens/LessonScreen'));
 const QuizScreen = lazy(() => import('./screens/QuizScreen'));
 const ReviewScreen = lazy(() => import('./screens/ReviewScreen'));
 const PlayScreen = lazy(() => import('./screens/PlayScreen'));
+const DrillScreen = lazy(() => import('./screens/DrillScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 const GamesScreen = lazy(() => import('./screens/GamesScreen'));
 const GameReviewScreen = lazy(() => import('./screens/GameReviewScreen'));
@@ -38,6 +39,7 @@ function Screens() {
           <Route path="/quiz/:openingId/:tier" element={<QuizScreen />} />
           <Route path="/review" element={<ReviewScreen />} />
           <Route path="/play" element={<PlayScreen />} />
+          <Route path="/drill/:mode" element={<DrillScreen />} />
           <Route path="/profile" element={<ProfileScreen />} />
           <Route path="/games" element={<GamesScreen />} />
           <Route path="/games/:gameId" element={<GameReviewScreen />} />

@@ -34,9 +34,16 @@ interface Props {
   nextAction?: { label: string; onClick: () => void };
   /** Continue the game from a position (SAN moves from the start) against the engine. Shows a "Play on" button. */
   onPlayOn?: (sans: string[]) => void;
+  /** Called on each mistake (a wrong move, or "Show move" in Recall), as it happens. */
+  onMistake?: () => void;
+  /**
+   * Set when the run this line belongs to has ended mid-line (Drill, Time Trial): the board stops taking moves, the
+   * coach shows `title`/`text` and the main button does `onClick`.
+   */
+  over?: { title: string; text: React.ReactNode; label: string; onClick: () => void };
 }
 
-export default function LineTrainer({ lesson, side, mode, onFinish, footer, top, nextAction, onPlayOn }: Props) {
+export default function LineTrainer({ lesson, side, mode, onFinish, footer, top, nextAction, onPlayOn, onMistake, over }: Props) {
   const mobile = useIsMobile();
   const plies = useMemo(() => parseLine(lesson.line), [lesson.line]);
   const myColor = side === 'white' ? 'w' : 'b';
@@ -82,7 +89,7 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
   const next = plies[idx];
   const last = idx > 0 ? plies[idx - 1] : null;
   const myTurn = !!next && next.color === myColor;
-  const interactive = mode !== 'learn' && myTurn && !finished;
+  const interactive = mode !== 'learn' && myTurn && !finished && !over;
 
   const sandboxPlies = useMemo(() => {
     if (!sandbox) return [];
@@ -100,13 +107,13 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
 
   // Opponent replies automatically in practice/recall.
   useEffect(() => {
-    if (mode === 'learn' || sandbox || finished || !next || next.color === myColor) return;
+    if (mode === 'learn' || sandbox || finished || over || !next || next.color === myColor) return;
     const t = setTimeout(() => {
       playMoveSound(next.san);
       setIdx((i) => i + 1);
     }, idx === 0 ? 600 : mode === 'recall' && idx < firstSlip ? 300 : 450);
     return () => clearTimeout(t);
-  }, [mode, sandbox, idx, next, myColor, finished, firstSlip]);
+  }, [mode, sandbox, idx, next, myColor, finished, over, firstSlip]);
 
   // Detect the end of the line.
   useEffect(() => {
@@ -202,6 +209,7 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
     setMistakes((m) => m + 1);
     setTriesHere((t) => t + 1);
     missed.current.add(idx);
+    onMistake?.();
     setFeedback({
       mood: 'sad',
       wrong: mv.san,
@@ -278,6 +286,10 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
         </div>
       </>
     );
+  } else if (over) {
+    coachMood = 'sad';
+    coachTitle = over.title;
+    coachText = over.text;
   } else if (finished) {
     coachMood = 'party';
     coachTitle = 'Line complete!';
@@ -392,22 +404,23 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
       </>
     );
   } else {
-    const hintable = myTurn && !finished;
+    const hintable = myTurn && !finished && !over;
+    const main = over ?? (finished ? nextAction : undefined);
     controls = (
       <>
-        <button className="btn-ghost min-w-0 flex-1 px-2" onClick={restart} aria-label="Restart the line">
+        <button className="btn-ghost min-w-0 flex-1 px-2" onClick={restart} disabled={!!over} aria-label="Restart the line">
           ↻{!mobile && ' Restart'}
         </button>
         {finished && playOn}
-        {!finished && feedback?.wrong && (
+        {!finished && !over && feedback?.wrong && (
           // Never squeezed: it keeps its full width and the hint button gives way instead.
           <button className="btn-ghost shrink-0 whitespace-nowrap px-3" onClick={exploreWrong} title={`See what happens after ${feedback.wrong}`}>
             🔍 {feedback.wrong}
           </button>
         )}
-        {finished && nextAction ? (
-          <button className="btn-primary min-w-0 flex-[2] truncate" onClick={nextAction.onClick}>
-            {nextAction.label}
+        {main ? (
+          <button className="btn-primary min-w-0 flex-[2] truncate" onClick={main.onClick}>
+            {main.label}
           </button>
         ) : (
           <button
@@ -415,7 +428,10 @@ export default function LineTrainer({ lesson, side, mode, onFinish, footer, top,
             disabled={!hintable || (mode === 'recall' ? triesHere >= 1 : triesHere >= 2)}
             title={mode === 'recall' ? 'Show the move (counts as a mistake)' : undefined}
             onClick={() => {
-              if (mode === 'recall') setMistakes((m) => m + 1);
+              if (mode === 'recall') {
+                setMistakes((m) => m + 1);
+                onMistake?.();
+              }
               if (mode === 'recall' || triesHere >= 1) missed.current.add(idx);
               setTriesHere((t) => t + 1);
             }}
