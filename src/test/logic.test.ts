@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseLine, formatMoves } from '../logic/pgn';
 import { lessonStars, levelFromXp, quizStars, nextStreak, liveStreak, dayKey } from '../logic/scoring';
-import { gradeFromMistakes, newCard, review } from '../logic/srs';
+import { type Card, gradeFromMistakes, newCard, ratingFromGrade, resetCard, retrievability, review } from '../logic/srs';
 
 describe('pgn', () => {
   it('parses moves, comments, arrows and highlights', () => {
@@ -58,17 +58,49 @@ describe('scoring', () => {
   });
 });
 
-describe('srs', () => {
+describe('srs (FSRS)', () => {
+  const DAY = 86_400_000;
+  /** Review a card on its due date with the given number of mistakes. */
+  const onTime = (c: Card, mistakes: number) => review(c, gradeFromMistakes(mistakes), c.due);
+
   it('grows intervals on success and resets on failure', () => {
-    let c = newCard(0);
-    c = review(c, gradeFromMistakes(0), 0);
-    expect(c.interval).toBe(1);
-    c = review(c, 5, 0);
-    expect(c.interval).toBe(3);
-    c = review(c, 5, 0);
-    expect(c.interval).toBeGreaterThan(3);
-    c = review(c, gradeFromMistakes(5), 0);
+    let c = onTime(newCard(0), 0);
+    expect(c.interval).toBe(3); // FSRS first "good" stability ≈ 3.2 days
+    const first = c.interval;
+    c = onTime(c, 0);
+    expect(c.interval).toBeGreaterThan(first * 2);
+    const before = c.interval;
+    c = onTime(c, 0);
+    expect(c.interval).toBeGreaterThan(before);
+    c = onTime(c, 5);
     expect(c.reps).toBe(0);
+    expect(c.interval).toBe(0);
+    expect(c.s!).toBeLessThan(before);
+  });
+  it('schedules a line with a slip sooner than a clean one', () => {
+    const c = onTime(onTime(newCard(0), 0), 0);
+    expect(onTime(c, 1).interval).toBeLessThan(onTime(c, 0).interval);
+    expect(ratingFromGrade(gradeFromMistakes(0))).toBe(3);
+    expect(ratingFromGrade(gradeFromMistakes(2))).toBe(2);
+    expect(ratingFromGrade(gradeFromMistakes(3))).toBe(1);
+  });
+  it('recall drops to 90% after `stability` days', () => {
+    expect(retrievability(0, 10)).toBe(1);
+    expect(retrievability(10, 10)).toBeCloseTo(0.9, 5);
+  });
+  it('keeps the schedule of cards saved before FSRS', () => {
+    const legacy: Card = { ease: 2.5, interval: 20, reps: 4, due: 100 * DAY };
+    const c = onTime(legacy, 0);
+    expect(c.interval).toBeGreaterThan(20);
+    expect(c.reps).toBe(5);
+    expect(c.s).toBeGreaterThan(20);
+    // A struggling legacy card (low ease) grows more slowly than an easy one.
+    expect(onTime({ ...legacy, ease: 1.3 }, 0).interval).toBeLessThan(c.interval);
+  });
+  it('treats a changed line as new', () => {
+    const c = resetCard(onTime(newCard(0), 0), 5 * DAY);
+    expect(c).toMatchObject({ interval: 0, reps: 0, due: 5 * DAY });
+    expect(c.s).toBeUndefined();
   });
 });
 

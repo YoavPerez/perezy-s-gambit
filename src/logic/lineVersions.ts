@@ -1,5 +1,6 @@
 import { findLesson } from '../data/openings';
 import { useProgress } from '../store/progress';
+import { resetCard } from './srs';
 
 /** Lessons whose moves were corrected in the November 2026 engine audit, before line versions were tracked. */
 export const LEGACY_CHANGED: ReadonlySet<string> = new Set([
@@ -47,7 +48,7 @@ export function syncLineVersions(now = Date.now()) {
     const stored = versions[id] ?? (!s.linesTracked && LEGACY_CHANGED.has(id) ? 'legacy' : cur);
     if (stored !== cur) {
       const c = cards[id];
-      if (c) cards[id] = { ...c, interval: 0, reps: 0, due: now };
+      if (c) cards[id] = resetCard(c, now);
       updated[id] = true;
       delete slips[id];
     }
