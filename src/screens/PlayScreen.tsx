@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Chess, type Square } from 'chess.js';
 import Board from '../components/Board';
@@ -66,6 +66,9 @@ export default function PlayScreen() {
   const over = game.isGameOver();
   // A hint only belongs to the position it was computed for.
   const shownHint = hint && hint.fen === fen ? hint : null;
+  /** The position on the board now, for answers that arrive after a move was made. */
+  const fenNow = useRef(fen);
+  fenNow.current = fen;
 
   useEffect(() => {
     if (over) {
@@ -159,7 +162,8 @@ export default function PlayScreen() {
     setHintLoading(true);
     const r = await engine.analyse(at, 16, (s) => showEval && setScore(s));
     setHintLoading(false);
-    if (!r.bestMove) return;
+    // You moved while the hint was loading: it's for a position that's gone, so it isn't shown or counted.
+    if (!r.bestMove || fenNow.current !== at) return;
     try {
       const mv = new Chess(at).move({ from: r.bestMove.slice(0, 2), to: r.bestMove.slice(2, 4), promotion: r.bestMove[4] });
       setHint({ fen: at, from: mv.from, to: mv.to, san: mv.san });
