@@ -4,7 +4,7 @@ import { LogoMark } from '../components/Logo';
 import { OPENINGS, findLesson, openingProgress } from '../data/openings';
 import { TIERS, TIER_LABEL } from '../data/schema';
 import { levelFromXp, liveStreak, rankForLevel } from '../logic/scoring';
-import { type Theme, quizKey, useProgress } from '../store/progress';
+import { type Theme, levelCleared, quizKey, useProgress } from '../store/progress';
 import { Bar, ProgressRing } from '../components/ui';
 import { BOARD_THEMES } from '../components/Board';
 import { exportBackup, importBackup } from '../logic/backup';
@@ -26,7 +26,8 @@ export default function ProfileScreen() {
   const { level, into, needed } = levelFromXp(state.xp);
   const lessonsDone = Object.values(state.lessons).filter((l) => l.stars > 0).length;
   const totalLessons = OPENINGS.reduce((n, o) => n + o.levels.reduce((m, l) => m + l.lessons.length, 0), 0);
-  const quizzesPassed = Object.values(state.quizzes).filter((q) => q.passed).length;
+  // A level is cleared once its checkpoint quiz is passed and its level drill is done (as on the opening map).
+  const levelsCleared = Object.values(state.quizzes).filter((q) => levelCleared(q)).length;
   const stars = Object.values(state.lessons).reduce((n, l) => n + l.stars, 0) + Object.values(state.quizzes).reduce((n, q) => n + q.stars, 0);
 
   return (
@@ -54,7 +55,7 @@ export default function ProfileScreen() {
             ['🔥', liveStreak(state.streak), 'day streak'],
             ['⚡', state.xp, 'total XP'],
             ['📘', `${lessonsDone}/${totalLessons}`, 'lessons'],
-            ['🏆', quizzesPassed, 'checkpoints'],
+            ['🏆', levelsCleared, 'levels cleared'],
           ].map(([icon, v, label]) => (
             <div key={label as string} className="rounded-xl bg-white/[.03] px-4 py-3">
               <div className="text-xl font-black">
@@ -83,17 +84,21 @@ export default function ProfileScreen() {
                 <div className="text-xs text-slate-500">{o.group}</div>
               </div>
               <div className="hidden gap-1 sm:flex">
-                {TIERS.map((t) => (
-                  <span
-                    key={t}
-                    title={TIER_LABEL[t]}
-                    className={`rounded-md px-2 py-0.5 text-[11px] ${
-                      state.quizzes[quizKey(o.id, t)]?.passed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/5 text-slate-500'
-                    }`}
-                  >
-                    {TIER_LABEL[t][0]}
-                  </span>
-                ))}
+                {TIERS.map((t) => {
+                  const q = state.quizzes[quizKey(o.id, t)];
+                  const cleared = levelCleared(q);
+                  return (
+                    <span
+                      key={t}
+                      title={cleared ? `${TIER_LABEL[t]}: cleared` : q?.passed ? `${TIER_LABEL[t]}: quiz passed, level drill to do` : TIER_LABEL[t]}
+                      className={`rounded-md px-2 py-0.5 text-[11px] ${
+                        cleared ? 'bg-emerald-500/20 text-emerald-300' : q?.passed ? 'bg-amber-500/15 text-amber-300' : 'bg-white/5 text-slate-500'
+                      }`}
+                    >
+                      {TIER_LABEL[t][0]}
+                    </span>
+                  );
+                })}
               </div>
             </Link>
           );
