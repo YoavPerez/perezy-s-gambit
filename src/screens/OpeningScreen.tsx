@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { findOpening } from '../data/openings';
 import { TIER_LABEL } from '../data/schema';
 import { tierUnlocked } from '../logic/scoring';
-import { quizKey, useProgress } from '../store/progress';
+import { levelCleared, quizKey, useProgress } from '../store/progress';
 import { Stars } from '../components/ui';
 import { matchRepertoire, scoreRate, winRate } from '../logic/gameReview';
 import { useGames } from '../store/games';
@@ -26,7 +26,8 @@ export default function OpeningScreen() {
   const bests = useProgress((s) => s.bests);
   if (!opening) return <div className="p-10 text-center">Opening not found.</div>;
 
-  const passed = (t: (typeof opening.levels)[number]['tier']) => !!quizzes[quizKey(opening.id, t)]?.passed;
+  // A level counts once its checkpoint quiz is passed and its level drill is cleared.
+  const passed = (t: (typeof opening.levels)[number]['tier']) => levelCleared(quizzes[quizKey(opening.id, t)]);
   const allPassed = opening.levels.every((l) => passed(l.tier));
 
   return (
@@ -137,7 +138,7 @@ export default function OpeningScreen() {
               </div>
               <h2 className="text-xl font-extrabold">{TIER_LABEL[level.tier]}</h2>
               <p className="mb-3 text-sm text-slate-400">
-                {unlocked ? `${level.lessons.length} lessons · checkpoint quiz` : 'Pass the previous checkpoint to unlock'}
+                {unlocked ? `${level.lessons.length} lessons · checkpoint quiz · level drill` : 'Clear the previous checkpoint to unlock'}
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {level.lessons.map((lesson, k) => {
@@ -185,7 +186,26 @@ export default function OpeningScreen() {
                   </div>
                   <Stars count={q?.stars ?? 0} size="text-xl" />
                 </Link>
-              ) : (
+              ) : null}
+              {unlocked && q?.passed && (
+                <Link
+                  to={`/drill/level?opening=${opening.id}&tier=${level.tier}`}
+                  className={`mt-2 flex items-center gap-3 rounded-2xl border-2 border-dashed p-4 transition hover:bg-white/[.03] ${
+                    levelCleared(q) ? 'border-emerald-400/40' : 'border-lotus-400/60 bg-lotus-500/5'
+                  }`}
+                >
+                  <span className="text-3xl">{levelCleared(q) ? '✅' : '🎯'}</span>
+                  <div className="flex-1">
+                    <div className="font-bold">{TIER_LABEL[level.tier]} Level drill</div>
+                    <div className="text-xs text-slate-400">
+                      {levelCleared(q)
+                        ? 'Cleared. Play it again any time.'
+                        : `Last step: all ${level.lessons.length} lines from memory, no mistakes, to unlock the next level`}
+                    </div>
+                  </div>
+                </Link>
+              )}
+              {unlocked ? null : (
                 <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-white/10 p-4">
                   <span className="text-3xl">🔒</span>
                   <div className="font-bold text-slate-400">{TIER_LABEL[level.tier]} Checkpoint</div>
@@ -205,7 +225,7 @@ export default function OpeningScreen() {
               Start the exam
             </Link>
           ) : (
-            <div className="text-sm text-slate-500">Pass all four checkpoints to unlock.</div>
+            <div className="text-sm text-slate-500">Clear all four checkpoints (quiz and level drill) to unlock.</div>
           )}
         </section>
       </div>

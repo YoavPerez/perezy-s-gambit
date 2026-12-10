@@ -15,7 +15,7 @@ import { type QuizItem, buildCheckpoint, buildExam } from '../logic/quiz';
 import { buildPuzzleRound } from '../logic/puzzles';
 import { QUIZ_PASS, XP, quizStars } from '../logic/scoring';
 import { play, playMoveSound } from '../logic/sound';
-import { useProgress } from '../store/progress';
+import { levelCleared, quizKey, useProgress } from '../store/progress';
 import BoardScreen from '../components/BoardScreen';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { playOnPath } from '../logic/playOn';
@@ -83,6 +83,9 @@ export default function QuizScreen() {
   // The engine only looks once you've answered, so it can't give the answer away.
   const { score } = useAnalysis(answer ? exploreFen : null, false);
 
+  // Read before the early return below (hooks must run in the same order every render).
+  const checkpoint = tier !== 'exam' && !puzzles;
+  const quizRecord = useProgress((s) => (checkpoint ? s.quizzes[quizKey(openingId, tier as Tier)] : undefined));
   if (!opening || !items.length) return <div className="p-10 text-center">Quiz not found.</div>;
 
   const correctCount = answers.filter((a) => a?.correct).length;
@@ -146,6 +149,9 @@ export default function QuizScreen() {
 
   const tierLabel = tier === 'exam' ? 'Final Exam' : puzzles ? 'Punish the slip' : `${TIER_LABEL[tier as Tier]} Checkpoint`;
   const nextTier = TIERS[TIERS.indexOf(tier as Tier) + 1];
+  /** A passed checkpoint whose level drill is still to do: the next level waits for it. */
+  const drillPending = checkpoint && !!quizRecord?.passed && !levelCleared(quizRecord);
+  const drillPath = `/drill/level?opening=${openingId}&tier=${tier}`;
 
   if (done) {
     const ratio = correctCount / items.length;
@@ -173,7 +179,11 @@ export default function QuizScreen() {
             {puzzles
               ? `${newBest ? '🏆 New best! ' : ''}Every slip you punish here is one you'll spot over the board.`
               : passed
-              ? nextTier && tier !== 'exam'
+              ? drillPending
+                ? `One step left: play every line of this level from memory in the level drill to unlock ${
+                    nextTier ? `the ${TIER_LABEL[nextTier]} level` : 'the Final Exam'
+                  }.`
+                : nextTier && tier !== 'exam'
                 ? `${TIER_LABEL[nextTier]} level unlocked!`
                 : 'You have mastered this opening.'
               : `You need ${Math.round(QUIZ_PASS * 100)}% to pass. Review the lessons and try again.`}
@@ -182,9 +192,20 @@ export default function QuizScreen() {
             <button className="btn-ghost" onClick={restart}>
               ↻ Retry
             </button>
-            <Link className="btn-primary" to={`/opening/${opening.id}`}>
-              Back to the map
-            </Link>
+            {passed && drillPending ? (
+              <>
+                <Link className="btn-ghost" to={`/opening/${opening.id}`}>
+                  Back to the map
+                </Link>
+                <Link className="btn-primary" to={drillPath}>
+                  🎯 Level drill →
+                </Link>
+              </>
+            ) : (
+              <Link className="btn-primary" to={`/opening/${opening.id}`}>
+                Back to the map
+              </Link>
+            )}
           </div>
         </div>
         {missed.length > 0 && (

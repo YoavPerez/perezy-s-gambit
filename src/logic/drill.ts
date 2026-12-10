@@ -3,13 +3,25 @@
  * - Drill: lines in random order; the run ends at your first mistake (a wrong move or "show move"). Score = lines cleared.
  * - Time Trial: a 60-second clock. Every line played without a mistake wins back seconds; the clock runs faster as
  *   your score grows. Score = clean lines.
+ * - Level drill: the last step of a checkpoint. Every line of the level once, in random order, from memory; one
+ *   mistake and you start over. Clearing it unlocks the next level.
  */
-export type DrillMode = 'drill' | 'trial';
+export type DrillMode = 'drill' | 'trial' | 'level';
 
 export const DRILL_MODES: Record<DrillMode, { icon: string; name: string; blurb: string }> = {
   drill: { icon: '🎯', name: 'Drill', blurb: 'Lines in random order. One mistake ends the run.' },
   trial: { icon: '⏱', name: 'Time Trial', blurb: '60 seconds. Clean lines win back time; the clock speeds up.' },
+  level: {
+    icon: '🎯',
+    name: 'Level drill',
+    blurb: 'Play every line of this level from memory, in random order. One mistake and you start over.',
+  },
 };
+
+/** The level drill is cleared once every line of the level has been played in one run. */
+export function levelDrillCleared(score: number, lines: number): boolean {
+  return lines > 0 && score >= lines;
+}
 
 /** A run needs at least this many practised lines, or it would just repeat one line. */
 export const MIN_LINES = 2;

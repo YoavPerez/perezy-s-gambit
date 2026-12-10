@@ -16,7 +16,15 @@ export interface QuizProgress {
   stars: number;
   passed: boolean;
   attempts: number;
+  /**
+   * The level drill after the quiz: every line of the level from memory, with no mistake. false = quiz passed, drill
+   * still to do. Missing = passed before level drills existed, so it counts as done (nobody loses an unlocked level).
+   */
+  drilled?: boolean;
 }
+
+/** A level is cleared, and the next one unlocks, once its checkpoint quiz is passed and its level drill is done. */
+export const levelCleared = (q: QuizProgress | undefined) => !!q?.passed && q.drilled !== false;
 
 export type Theme = 'dark' | 'light' | 'system';
 
@@ -53,6 +61,8 @@ interface ProgressState {
   addXp: (amount: number) => void;
   completeLesson: (lessonId: string, mode: LessonMode, mistakes?: number) => void;
   recordQuiz: (openingId: string, tier: Tier, ratio: number) => void;
+  /** The level drill for this checkpoint was cleared. */
+  recordLevelDrill: (openingId: string, tier: Tier) => void;
   /** `retry`: the in-session second try of a line you got wrong; it doesn't count as another review. */
   reviewLine: (lessonId: string, mistakes: number, retry?: boolean) => void;
   /** Make lines due in Daily Review now. With `onlyStudied`, lines never practised are skipped. Returns how many were queued. */
@@ -119,9 +129,17 @@ export const useProgress = create<ProgressState>()(
                 stars: Math.max(prev.stars, stars),
                 passed: prev.passed || stars > 0,
                 attempts: prev.attempts + 1,
+                // A first pass starts the level drill; once cleared (or passed before drills existed) it stays cleared.
+                ...(prev.passed ? (prev.drilled === undefined ? {} : { drilled: prev.drilled }) : stars > 0 ? { drilled: false } : {}),
               },
             },
           };
+        }),
+      recordLevelDrill: (openingId, tier) =>
+        set((s) => {
+          const key = quizKey(openingId, tier);
+          const q = s.quizzes[key];
+          return q?.passed ? { quizzes: { ...s.quizzes, [key]: { ...q, drilled: true } } } : {};
         }),
       reviewLine: (lessonId, mistakes, retry = false) =>
         set((s) => {

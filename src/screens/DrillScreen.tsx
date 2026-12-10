@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import confetti from 'canvas-confetti';
 import LineTrainer from '../components/LineTrainer';
 import { findLesson, OPENINGS } from '../data/openings';
+import { TIERS, TIER_LABEL } from '../data/schema';
 import {
   DRILL_MODES,
   type DrillMode,
@@ -11,12 +13,14 @@ import {
   bestKey,
   clockRate,
   formatClock,
+  levelDrillCleared,
   nextBatch,
   tick,
 } from '../logic/drill';
 import { shuffle } from '../logic/quiz';
+import { XP } from '../logic/scoring';
 import { play } from '../logic/sound';
-import { useProgress } from '../store/progress';
+import { quizKey, useProgress } from '../store/progress';
 import { useIsMobile } from '../hooks/useIsMobile';
 
 /** Pause between a finished line and the next one (the trial clock is stopped meanwhile). */
@@ -28,10 +32,17 @@ type Phase = 'ready' | 'running' | 'over';
 
 export default function DrillScreen() {
   const { mode: rawMode } = useParams();
-  const mode: DrillMode = rawMode === 'trial' ? 'trial' : 'drill';
+  const mode: DrillMode = rawMode === 'trial' ? 'trial' : rawMode === 'level' ? 'level' : 'drill';
   const [params] = useSearchParams();
   const openingId = params.get('opening');
   const opening = openingId ? OPENINGS.find((o) => o.id === openingId) : undefined;
+  /** Level drill only: the level whose lines are played (all of them, once each). */
+  const level = mode === 'level' ? opening?.levels.find((l) => l.tier === params.get('tier')) : undefined;
+  const isLevel = mode === 'level';
+  const quizPassed = useProgress((s) => (level && opening ? !!s.quizzes[quizKey(opening.id, level.tier)]?.passed : false));
+  const recordLevelDrill = useProgress((s) => s.recordLevelDrill);
+  const navigate = useNavigate();
+  const [cleared, setCleared] = useState(false);
   const info = DRILL_MODES[mode];
   const key = bestKey(mode, opening?.id);
   const best = useProgress((s) => s.bests[key] ?? 0);
@@ -41,7 +52,9 @@ export default function DrillScreen() {
 
   // Lines you've practised (they have a review card), from one opening or all of them. Fixed for the visit.
   const [pool] = useState(() =>
-    Object.keys(useProgress.getState().cards).filter((id) => {
+    isLevel
+      ? (level?.lessons.map((l) => l.id) ?? [])
+      : Object.keys(useProgress.getState().cards).filter((id) => {
       const f = findLesson(id);
       return f && (!opening || f.opening.id === opening.id);
     }),
@@ -68,6 +81,7 @@ export default function DrillScreen() {
     setLeft(TRIAL_START_MS);
     setBetween(false);
     setNewBest(false);
+    setCleared(false);
     ended.current = false;
     setRun((r) => r + 1);
     setPhase('running');
@@ -78,7 +92,19 @@ export default function DrillScreen() {
     ended.current = true;
     play(finalScore > 0 ? 'success' : 'wrong');
     if (finalScore > 0) addXp(finalScore * XP_PER_LINE);
-    setNewBest(recordBest(key, finalScore));
+    if (!isLevel) setNewBest(recordBest(key, finalScore));
+    setPhase('over');
+  }
+
+  /** Level drill: every line played without a mistake. */
+  function clearLevel(finalScore: number) {
+    if (ended.current || !opening || !level) return;
+    ended.current = true;
+    addXp(finalScore * XP_PER_LINE + XP.quizPassed);
+    recordLevelDrill(opening.id, level.tier);
+    play('levelUp');
+    confetti({ particleCount: 180, spread: 100, origin: { y: 0.6 } });
+    setCleared(true);
     setPhase('over');
   }
 
@@ -104,16 +130,36 @@ export default function DrillScreen() {
   const id = queue[pos];
   const found = useMemo(() => (id ? findLesson(id) : null), [id]);
 
-  if (pool.length < MIN_LINES || phase === 'ready' || !found) {
+  const minLines = isLevel ? 1 : MIN_LINES;
+  const nextTier = level && TIERS[TIERS.indexOf(level.tier) + 1];
+  if (pool.length < minLines || phase === 'ready' || !found) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center">
         <div className="text-6xl">{info.icon}</div>
         <h1 className="mt-4 text-3xl font-black">
           {info.name}
-          {opening && <span className="block text-lg font-bold text-slate-400">{opening.name}</span>}
+          {opening && (
+            <span className="block text-lg font-bold text-slate-400">
+              {opening.name}
+              {level && ` · ${TIER_LABEL[level.tier]}`}
+            </span>
+          )}
         </h1>
         <p className="mt-2 text-slate-400">{info.blurb}</p>
-        {pool.length < MIN_LINES ? (
+        {isLevel ? (
+          !level ? (
+            <p className="mt-4 text-sm text-amber-300">This level doesn't exist.</p>
+          ) : (
+            <p className="mt-4 text-sm text-slate-300">
+              {pool.length} line{pool.length > 1 ? 's' : ''} to play.{' '}
+              {quizPassed
+                ? nextTier
+                  ? `Clear them all to unlock the ${TIER_LABEL[nextTier]} level.`
+                  : 'Clear them all to unlock the Final Exam.'
+                : `Pass the ${TIER_LABEL[level.tier]} checkpoint quiz first; until then this is practice only.`}
+            </p>
+          )
+        ) : pool.length < MIN_LINES ? (
           <p className="mt-4 text-sm text-amber-300">
             Practise at least {MIN_LINES} lines{opening ? ' of this opening' : ''} first: lines join {info.name} once you finish
             them in Practice or Recall.
@@ -124,7 +170,7 @@ export default function DrillScreen() {
           </p>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {pool.length >= MIN_LINES && (
+          {pool.length >= minLines && (
             <button className="btn-primary" onClick={start}>
               Start {info.name}
             </button>
@@ -141,9 +187,13 @@ export default function DrillScreen() {
 
   function onFinish(mistakes: number) {
     if (ended.current) return;
-    const cleared = mode === 'drill' || mistakes === 0;
-    const s = cleared ? score + 1 : score;
+    const clean = mode !== 'trial' || mistakes === 0;
+    const s = clean ? score + 1 : score;
     setScore(s);
+    if (isLevel && levelDrillCleared(s, pool.length)) {
+      clearLevel(s);
+      return;
+    }
     if (mode === 'trial') setLeft((l) => afterLine(l, mistakes === 0));
     setBetween(true);
     setTimeout(() => {
@@ -158,7 +208,31 @@ export default function DrillScreen() {
   }
 
   const result =
-    phase === 'over'
+    phase === 'over' && isLevel
+      ? cleared
+        ? {
+            title: 'Level cleared!',
+            text: (
+              <>
+                You played all <b className="text-lotus-300">{pool.length}</b> lines without a mistake.{' '}
+                {quizPassed && (nextTier ? `The ${TIER_LABEL[nextTier]} level is unlocked!` : 'The Final Exam is unlocked!')}
+              </>
+            ),
+            label: 'Back to the map →',
+            onClick: () => navigate(`/opening/${opening!.id}`),
+          }
+        : {
+            title: 'Start over',
+            text: (
+              <>
+                That move ends the run after <b className="text-lotus-300">{score}</b> of {pool.length} lines. Every line has to
+                be clean in one run.
+              </>
+            ),
+            label: '↻ Try again',
+            onClick: start,
+          }
+      : phase === 'over'
       ? {
           title: mode === 'drill' ? 'Run over' : "Time's up!",
           text: (
@@ -181,14 +255,23 @@ export default function DrillScreen() {
       side={lineOpening.side}
       mode="recall"
       onFinish={onFinish}
-      onMistake={mode === 'drill' ? () => end(score) : undefined}
+      onMistake={mode !== 'trial' ? () => end(score) : undefined}
       over={result}
       top={
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="text-[10px] uppercase tracking-wider text-lotus-300 lg:text-xs">
-              {info.icon} {info.name} · Score <b className="text-white">{score}</b>
-              {best > 0 && <span className="text-slate-400"> · Best {best}</span>}
+              {info.icon} {info.name} ·{' '}
+              {isLevel ? (
+                <>
+                  Line <b className="text-white">{Math.min(score + 1, pool.length)}</b> / {pool.length}
+                </>
+              ) : (
+                <>
+                  Score <b className="text-white">{score}</b>
+                  {best > 0 && <span className="text-slate-400"> · Best {best}</span>}
+                </>
+              )}
             </div>
             <h1 className={`truncate font-extrabold leading-tight ${mobile ? 'text-base' : 'text-2xl'}`}>
               {lineOpening.name}: <span className="text-slate-300">{lesson.title}</span>

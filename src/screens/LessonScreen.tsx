@@ -25,7 +25,9 @@ export default function LessonScreen() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const found = findLesson(lessonId);
-  const tab = (params.get('mode') as Tab) || 'learn';
+  const rawTab = params.get('mode');
+  // An unknown ?mode= (old or hand-typed link) falls back to Learn instead of reaching the trainer and the saved progress.
+  const tab: Tab = MODES.some((m) => m.id === rawTab) ? (rawTab as Tab) : 'learn';
   const mode: LessonMode = tab === 'explore' ? 'learn' : tab;
   const [result, setResult] = useState<{ mistakes: number; mode: LessonMode } | null>(null);
   const [runKey, setRunKey] = useState(0);
@@ -46,9 +48,12 @@ export default function LessonScreen() {
   }
 
   function onFinish(mistakes: number) {
-    const before = useProgress.getState().lessons[lessonId]?.stars ?? 0;
+    const prev = useProgress.getState().lessons[lessonId];
+    const before = prev?.stars ?? 0;
+    // Full XP the first time a mode is finished: checked before completeLesson records it as done.
+    const firstTime = !prev?.done.includes(mode);
     completeLesson(lessonId, mode, mistakes);
-    addXp(useProgress.getState().lessons[lessonId]?.done.includes(mode) ? 5 : XP.lessonComplete);
+    addXp(firstTime ? XP.lessonComplete : 5);
     const after = useProgress.getState().lessons[lessonId]?.stars ?? 0;
     if (after > before) confetti({ particleCount: 80 + after * 40, spread: 70, origin: { y: 0.7 } });
     setResult({ mistakes, mode });
