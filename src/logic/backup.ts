@@ -40,7 +40,11 @@ export function parseBackup(text: string): Backup['data'] {
     const v = b.data[k];
     if (v === undefined) continue;
     if (typeof v !== 'string') throw new Error('The backup file is damaged.');
-    JSON.parse(v); // must be a valid saved store
+    try {
+      JSON.parse(v); // must be a valid saved store
+    } catch {
+      throw new Error('The backup file is damaged.');
+    }
     out[k] = v;
   }
   if (!out['opening-dojo-progress']) throw new Error('The backup has no progress in it.');

@@ -22,6 +22,6 @@ describe('backup', () => {
     expect(() => parseBackup(JSON.stringify(makeBackup(store({}))))).toThrow(/no progress/);
     expect(() =>
       parseBackup(JSON.stringify({ app: 'opening-dojo', version: 1, data: { 'opening-dojo-progress': '{broken' } })),
-    ).toThrow();
+    ).toThrow(/damaged/);
   });
 });

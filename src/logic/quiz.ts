@@ -16,24 +16,34 @@ export function shuffle<T>(arr: T[], rand = Math.random): T[] {
 /**
  * "Recall the line" questions sampled from the tier's lessons: a position from a lesson
  * where the player is to move, and the lesson's move is the answer.
+ * Each position is asked at most once, and where lessons of the tier play different moves from the same position
+ * (they branch there), every one of those book moves counts as right.
  */
 export function autoMoveQuestions(opening: Opening, level: Level, count: number, rand = Math.random): QuizItem[] {
   const myColor = opening.side === 'white' ? 'w' : 'b';
-  const pool: QuizItem[] = [];
+  /** Per position (board, side, castling, en passant): the lesson moves played there. */
+  const byPos = new Map<string, { title: string; moves: string; san: string; note?: string }[]>();
   for (const lesson of level.lessons) {
     const plies = parseLine(lesson.line);
     plies.forEach((p, i) => {
       if (p.color !== myColor || i < 3) return;
-      pool.push({
-        type: 'move',
-        auto: true,
-        moves: plies.slice(0, i).map((x) => x.san).join(' '),
-        prompt: `Line recall — "${lesson.title}". Play the book move.`,
-        answers: [p.san],
-        explanation: p.note ?? `${p.san} is the main line move here.`,
-      });
+      const key = p.before.split(' ').slice(0, 4).join(' ');
+      const at = byPos.get(key) ?? [];
+      at.push({ title: lesson.title, moves: plies.slice(0, i).map((x) => x.san).join(' '), san: p.san, note: p.note });
+      byPos.set(key, at);
     });
   }
+  const pool: QuizItem[] = [...byPos.values()].map((at) => {
+    const pick = at[Math.floor(rand() * at.length)];
+    return {
+      type: 'move',
+      auto: true,
+      moves: pick.moves,
+      prompt: `Line recall — "${pick.title}". Play the book move.`,
+      answers: [pick.san, ...new Set(at.map((x) => x.san).filter((san) => san !== pick.san))],
+      explanation: pick.note ?? `${pick.san} is the main line move here.`,
+    };
+  });
   return shuffle(pool, rand).slice(0, count);
 }
 

@@ -38,3 +38,22 @@ describe('drill queue', () => {
     expect(bestKey('trial', 'ita')).toBe('trial:ita');
   });
 });
+
+import { OPENINGS } from '../data/openings';
+import { autoMoveQuestions } from '../logic/quiz';
+
+describe('line-recall quiz questions', () => {
+  const italian = OPENINGS.find((o) => o.id === 'italian')!;
+  const beginner = italian.levels[0];
+  it('never asks the same position twice', () => {
+    const qs = autoMoveQuestions(italian, beginner, 1000);
+    const keys = qs.map((q) => q.moves);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it('accepts every book move the level plays from a position where its lessons branch', () => {
+    // After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 the level's lessons go 4.d3 and 4.Ng5.
+    const qs = autoMoveQuestions(italian, beginner, 1000);
+    const branch = qs.find((q) => q.type === 'move' && q.moves === 'e4 e5 Nf3 Nc6 Bc4 Nf6');
+    expect(branch?.type === 'move' && [...branch.answers].sort()).toEqual(['Ng5', 'd3']);
+  });
+});
